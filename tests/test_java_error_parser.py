@@ -38,9 +38,10 @@ def test_parse_java_compiler_warnings():
 
 
 def test_parse_java_runtime_error_arithmetic():
-    stderr = """Exception in thread "main" java.lang.ArithmeticException: / by zero
-	at Main.main(Main.java:6)
-"""
+    stderr = (
+        'Exception in thread "main" java.lang.ArithmeticException: / by zero\n'
+        '    at Main.main(Main.java:6)\n'
+    )
     error = parse_java_runtime_error(stderr)
     assert error is not None
     assert error["type"] == "ArithmeticException"
@@ -49,10 +50,12 @@ def test_parse_java_runtime_error_arithmetic():
 
 
 def test_parse_java_runtime_error_null_pointer():
-    stderr = """Exception in thread "main" java.lang.NullPointerException: Cannot invoke "String.length()" because "s" is null
-	at Solution.test(Solution.java:12)
-	at Solution.main(Solution.java:4)
-"""
+    stderr = (
+        'Exception in thread "main" java.lang.NullPointerException: '
+        'Cannot invoke "String.length()" because "s" is null\n'
+        '    at Solution.test(Solution.java:12)\n'
+        '    at Solution.main(Solution.java:4)\n'
+    )
     error = parse_java_runtime_error(stderr)
     assert error is not None
     assert error["type"] == "NullPointerException"

@@ -17,21 +17,25 @@ def isolate_api_tests(monkeypatch):
 
 
 def test_run_java_success(monkeypatch):
-    fake_java_runner = lambda code: {
-        "success": True,
-        "return_code": 0,
-        "stdout": "Hello Java\n",
-        "stderr": "",
-        "timed_out": False,
-        "infrastructure_error": False,
-    }
+    def fake_java_runner(code):
+        return {
+            "success": True,
+            "return_code": 0,
+            "stdout": "Hello Java\n",
+            "stderr": "",
+            "timed_out": False,
+            "infrastructure_error": False,
+        }
     monkeypatch.setitem(app.config, "JAVA_RUNNER", fake_java_runner)
     client = app.test_client()
 
     response = client.post(
         "/run",
         json={
-            "code": "public class Main { public static void main(String[] args) { System.out.println(\"Hello Java\"); } }",
+            "code": (
+                "public class Main { public static void main(String[] args) "
+                "{ System.out.println(\"Hello Java\"); } }"
+            ),
             "language": "java",
         },
     )
@@ -58,14 +62,15 @@ def test_run_unsupported_language():
 
 
 def test_analyze_java_clean_code(monkeypatch):
-    fake_java_runner = lambda code: {
-        "success": True,
-        "return_code": 0,
-        "stdout": "Clean Java\n",
-        "stderr": "",
-        "timed_out": False,
-        "infrastructure_error": False,
-    }
+    def fake_java_runner(code):
+        return {
+            "success": True,
+            "return_code": 0,
+            "stdout": "Clean Java\n",
+            "stderr": "",
+            "timed_out": False,
+            "infrastructure_error": False,
+        }
     monkeypatch.setitem(app.config, "JAVA_RUNNER", fake_java_runner)
     client = app.test_client()
 
@@ -87,15 +92,16 @@ def test_analyze_java_clean_code(monkeypatch):
 
 
 def test_analyze_java_compilation_error(monkeypatch):
-    fake_java_runner = lambda code: {
-        "success": False,
-        "return_code": 1,
-        "stdout": "",
-        "stderr": "Main.java:3: error: ';' expected\n    int x = 5\n             ^\n",
-        "timed_out": False,
-        "infrastructure_error": False,
-        "is_compilation_error": True,
-    }
+    def fake_java_runner(code):
+        return {
+            "success": False,
+            "return_code": 1,
+            "stdout": "",
+            "stderr": "Main.java:3: error: ';' expected\n    int x = 5\n             ^\n",
+            "timed_out": False,
+            "infrastructure_error": False,
+            "is_compilation_error": True,
+        }
     monkeypatch.setitem(app.config, "JAVA_RUNNER", fake_java_runner)
     client = app.test_client()
 
@@ -130,7 +136,10 @@ def test_analyze_java_division_by_zero_and_fix(monkeypatch):
             "success": False,
             "return_code": 1,
             "stdout": "",
-            "stderr": 'Exception in thread "main" java.lang.ArithmeticException: / by zero\n\tat Main.main(Main.java:5)\n',
+            "stderr": (
+                'Exception in thread "main" java.lang.ArithmeticException: / by zero\n'
+                '\tat Main.main(Main.java:5)\n'
+            ),
             "timed_out": False,
             "infrastructure_error": False,
             "is_compilation_error": False,

@@ -57,11 +57,11 @@ pip install -r requirements.txt
 
 ---
 
-## 3. Test Suite Inventory (196 Total Automated Tests)
+## 3. Test Suite Inventory (204 Total Collected Tests)
 
-The repository contains **196 passing automated tests** structured across unit, integration, and security verification modules:
+The repository contains **204 unique automated tests** (155 in `tests/` + 49 in `tests/integration/`):
 
-### 3.1 Unit & Security Test Suite Inventory (`tests/` — 156 Tests)
+### 3.1 Unit & Security Test Suite Inventory (`tests/` — 155 Tests)
 
 | Test File | Count | Subsystem Tested | Key Assertions & Scenarios |
 | :--- | :---: | :--- | :--- |
@@ -70,9 +70,9 @@ The repository contains **196 passing automated tests** structured across unit, 
 | `test_api_java.py` | 6 | Multi-Language API Routing | Java valid run, compilation failure, runtime exception, unsupported language rejection (HTTP 400), sandbox outage handling. |
 | `test_dashboard_ui.py` | 13 | UI Components & Offline Assets | Mode dropdown (`auto`, `online`, `offline`), language selector, zero CDN references in CSS/HTML, native font fallback stack, payload construction in JS. |
 | `test_review_service_modes.py` | 14 | Tri-Mode Review Orchestration | Auto mode hierarchy (Gemini &rarr; Ollama &rarr; Rules), Offline mode air-gap guarantee (Gemini never called), Ollama fallback to rules, Online mode error reporting (HTTP 502). |
-| `test_ollama.py` | 14 | Local Ollama Client & Reviewer | Zero-dependency HTTP requests, prompt formatting, JSON extraction, connection timeout handling, daemon offline error handling. |
-| `test_python_runner.py` | 5 | Python Sandbox Driver | Daemon offline detection (`_is_docker_infrastructure_error`), missing CLI, subprocess timeout mapping. |
-| `test_java_runner.py` | 6 | Java Sandbox Driver | Class name extraction (`extract_class_name`), JVM memory flags, daemon connection failures, compilation vs. runtime error distinction. |
+| `test_ollama.py` | 12 | Local Ollama Client & Reviewer | Zero-dependency HTTP requests, prompt formatting, JSON extraction, connection timeout handling, daemon offline error handling. |
+| `test_python_runner.py` | 6 | Python Sandbox Driver | Daemon offline detection (`_is_docker_infrastructure_error`), missing CLI, subprocess timeout mapping. |
+| `test_java_runner.py` | 7 | Java Sandbox Driver | Class name extraction (`extract_class_name`), JVM memory flags, daemon connection failures, compilation vs. runtime error distinction. |
 | `test_java_parser.py` | 4 | Java Syntax Parser | Brace and parenthesis balance checking, comment/literal skipping, empty input handling. |
 | `test_java_error_parser.py` | 6 | Java Compiler Diagnostics | Regex extraction of `-Xlint` warnings, javac error line/col, runtime `ArithmeticException` stack trace parsing. |
 | `test_java_evidence_builder.py` | 5 | Java Evidence Pipeline | Compilation failure mapping (`syntax_valid=False`), runtime exception mapping, timeout mapping, infrastructure failure mapping. |
@@ -84,10 +84,10 @@ The repository contains **196 passing automated tests** structured across unit, 
 | `test_local_fixer.py` | 3 | Python Automated Repair | AST transformation for `ZeroDivisionError`, safe return when unfixable, code preservation. |
 | `test_verifier.py` | 7 | Python Sandbox Re-Verification | Clean fix acceptance, syntax error rejection, runtime error rejection, semantic mismatch rejection. |
 | `test_ast_parser.py` | 2 | Python AST Parsing | Native `ast.parse` syntax validation and error position mapping. |
-| `test_error_parser.py` | 1 | Python Error Parsing | Traceback extraction for `ZeroDivisionError` line numbers. |
+| `test_error_parser.py` | 5 | Python Error Parsing | Traceback extraction for standard errors and empty message exceptions. |
 | `test_flake8_analyzer.py` | 1 | Static Analysis | Flake8 subprocess linting and issue dictionary construction. |
-| `test_gemini_client.py` | 4 | Gemini Client | API key validation, model name pinning (`gemini-3.6-flash`), error recovery. |
-| `test_gemini_reviewer.py` | 1 | Gemini Reviewer | Structured Pydantic schema serialization. |
+| `test_gemini_client.py` | 5 | Gemini Client | API key validation, model name pinning, error recovery. |
+| `test_gemini_reviewer.py` | 1 | Gemini Reviewer | Structured schema serialization and markdown cleanup. |
 | `test_review_service.py` | 5 | Legacy Review Service | Local reviewer fallback, missing API key initialization safety. |
 | `test_evidence.py` | 1 | Domain Schemas | Dataclass fields and default factory integrity for `CodeEvidence`. |
 | `test_review_result.py` | 1 | Domain Schemas | Dataclass integrity for `ReviewResult` and `ReviewIssue`. |
@@ -97,14 +97,16 @@ The repository contains **196 passing automated tests** structured across unit, 
 
 ---
 
-### 3.2 Integration & Audit Test Suite Inventory (`tests/integration/` — 40 Tests)
+### 3.2 Integration & Audit Test Suite Inventory (`tests/integration/` — 49 Tests)
 
 | Test File | Count | Focus Area | Execution Target |
 | :--- | :---: | :--- | :--- |
-| `test_docker_runner_live.py` | 9 | Python Live Sandbox | Real `python:3.11-alpine` container execution, exit codes, timeout termination, network block, read-only rootfs, non-root UID 1000, and cgroup memory limits. |
+| `test_docker_runner_live.py` | 13 | Python Live Sandbox | Real `python:3.11-alpine` container execution, exit codes, timeout termination, network block, read-only rootfs, non-root UID 1000, and cgroup memory limits. |
 | `test_docker_java_live.py` | 7 | Java Live Sandbox | Real `eclipse-temurin:17-jdk` container execution, javac compilation, `-Xlint` warnings, runtime exceptions, network isolation, read-only rootfs. |
-| `test_audit_full.py` | 14 | Forensic Audit Suite | Regression suite covering Phases 1 to 4: API contracts, rate limiting, air-gap zero cloud callout guarantees, Docker isolation. |
-| `test_live_audit_phase5.py` | 10 | Live Acceptance Suite | Live HTTP tests against running API (Port 5000) and Dashboard (Port 5001). |
+| `test_audit_full.py` | 19 | Forensic Audit Suite | Regression suite covering Phases 1 to 4: API contracts, rate limiting, air-gap zero cloud callout guarantees, Docker isolation. |
+| `test_live_audit_phase5.py` | 8 | Live Acceptance Suite | Live HTTP tests against running API (Port 5000) and Dashboard (Port 5001). |
+| `test_gemini_live.py` | 1 | Cloud Gemini Probe | Live Gemini API call validation (skipped when no paid key configured). |
+| `test_gemini_structured_live.py` | 1 | Structured Gemini Review | Live structured code review generation probe. |
 
 ---
 

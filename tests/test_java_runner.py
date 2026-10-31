@@ -94,7 +94,10 @@ def test_run_java_code_image_unavailable(monkeypatch):
             args=cmd,
             returncode=125,
             stdout="",
-            stderr="Unable to find image 'eclipse-temurin:17-jdk' locally\ndocker: Error response from daemon: repository does not exist",
+            stderr=(
+                "Unable to find image 'eclipse-temurin:17-jdk' locally\n"
+                "docker: Error response from daemon: repository does not exist"
+            ),
         )
 
     monkeypatch.setattr("subprocess.run", fake_subprocess_run)

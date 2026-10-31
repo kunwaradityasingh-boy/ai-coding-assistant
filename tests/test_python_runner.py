@@ -92,7 +92,10 @@ def test_run_python_code_detects_image_pull_failure(monkeypatch):
             args=args[0],
             returncode=125,
             stdout="",
-            stderr="Unable to find image 'python@sha256:...' locally\ndocker: Error response from daemon: pull access denied",
+            stderr=(
+                "Unable to find image 'python@sha256:...' locally\n"
+                "docker: Error response from daemon: pull access denied"
+            ),
         )
 
     monkeypatch.setattr(subprocess, "run", fake_subprocess_run)

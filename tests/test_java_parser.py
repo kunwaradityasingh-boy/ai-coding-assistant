@@ -2,13 +2,14 @@ from src.parser.java_parser import parse_java_code
 
 
 def test_parse_java_code_clean():
-    fake_compiler = lambda code: {
-        "success": True,
-        "return_code": 0,
-        "stdout": "",
-        "stderr": "",
-        "infrastructure_error": False,
-    }
+    def fake_compiler(code):
+        return {
+            "success": True,
+            "return_code": 0,
+            "stdout": "",
+            "stderr": "",
+            "infrastructure_error": False,
+        }
     result = parse_java_code("public class Main { }", compiler_runner=fake_compiler)
     assert result["success"] is True
     assert result["error"] is None
@@ -16,13 +17,14 @@ def test_parse_java_code_clean():
 
 
 def test_parse_java_code_syntax_error():
-    fake_compiler = lambda code: {
-        "success": False,
-        "return_code": 1,
-        "stdout": "",
-        "stderr": "Main.java:3: error: ';' expected\n    int x = 5\n             ^\n",
-        "infrastructure_error": False,
-    }
+    def fake_compiler(code):
+        return {
+            "success": False,
+            "return_code": 1,
+            "stdout": "",
+            "stderr": "Main.java:3: error: ';' expected\n    int x = 5\n             ^\n",
+            "infrastructure_error": False,
+        }
     result = parse_java_code("public class Main { int x = 5 }", compiler_runner=fake_compiler)
     assert result["success"] is False
     assert result["error"]["type"] == "CompilationError"
@@ -37,13 +39,14 @@ def test_parse_java_code_empty():
 
 
 def test_parse_java_code_infrastructure_error():
-    fake_compiler = lambda code: {
-        "success": False,
-        "return_code": None,
-        "stdout": "",
-        "stderr": "Code execution sandbox is currently unavailable.",
-        "infrastructure_error": True,
-    }
+    def fake_compiler(code):
+        return {
+            "success": False,
+            "return_code": None,
+            "stdout": "",
+            "stderr": "Code execution sandbox is currently unavailable.",
+            "infrastructure_error": True,
+        }
     result = parse_java_code("public class Main { }", compiler_runner=fake_compiler)
     assert result["success"] is False
     assert result["infrastructure_error"] is True

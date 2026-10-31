@@ -3,14 +3,16 @@ from src.analysis.evidence_builder import build_code_evidence
 
 def test_build_evidence_for_valid_code():
     code = "x = 10"
-    fake_runner = lambda _: {
-        "success": True,
-        "return_code": 0,
-        "stdout": "",
-        "stderr": "",
-        "timed_out": False,
-        "infrastructure_error": False,
-    }
+
+    def fake_runner(_):
+        return {
+            "success": True,
+            "return_code": 0,
+            "stdout": "",
+            "stderr": "",
+            "timed_out": False,
+            "infrastructure_error": False,
+        }
 
     evidence = build_code_evidence(code, runner=fake_runner)
 
@@ -31,14 +33,16 @@ def test_build_evidence_for_invalid_code():
 
 def test_build_evidence_includes_runtime_result():
     code = 'print("Hello")'
-    fake_runner = lambda _: {
-        "success": True,
-        "return_code": 0,
-        "stdout": "Hello\n",
-        "stderr": "",
-        "timed_out": False,
-        "infrastructure_error": False,
-    }
+
+    def fake_runner(_):
+        return {
+            "success": True,
+            "return_code": 0,
+            "stdout": "Hello\n",
+            "stderr": "",
+            "timed_out": False,
+            "infrastructure_error": False,
+        }
 
     evidence = build_code_evidence(code, runner=fake_runner)
 
@@ -52,19 +56,21 @@ def test_build_evidence_parses_runtime_error():
 y = 0
 print(x / y)
 """
-    fake_runner = lambda _: {
-        "success": False,
-        "return_code": 1,
-        "stdout": "",
-        "stderr": (
-            'Traceback (most recent call last):\n'
-            '  File "/tmp/code.py", line 3, in <module>\n'
-            '    print(x / y)\n'
-            'ZeroDivisionError: division by zero\n'
-        ),
-        "timed_out": False,
-        "infrastructure_error": False,
-    }
+
+    def fake_runner(_):
+        return {
+            "success": False,
+            "return_code": 1,
+            "stdout": "",
+            "stderr": (
+                'Traceback (most recent call last):\n'
+                '  File "/tmp/code.py", line 3, in <module>\n'
+                '    print(x / y)\n'
+                'ZeroDivisionError: division by zero\n'
+            ),
+            "timed_out": False,
+            "infrastructure_error": False,
+        }
 
     evidence = build_code_evidence(code, runner=fake_runner)
 
@@ -76,14 +82,16 @@ print(x / y)
 
 def test_build_evidence_handles_timeout():
     code = "while True: pass"
-    fake_runner = lambda _: {
-        "success": False,
-        "return_code": None,
-        "stdout": "",
-        "stderr": "Execution timed out.",
-        "timed_out": True,
-        "infrastructure_error": False,
-    }
+
+    def fake_runner(_):
+        return {
+            "success": False,
+            "return_code": None,
+            "stdout": "",
+            "stderr": "Execution timed out.",
+            "timed_out": True,
+            "infrastructure_error": False,
+        }
 
     evidence = build_code_evidence(code, runner=fake_runner)
 
@@ -95,14 +103,16 @@ def test_build_evidence_handles_timeout():
 
 def test_build_evidence_handles_infrastructure_error():
     code = "print(1)"
-    fake_runner = lambda _: {
-        "success": False,
-        "return_code": None,
-        "stdout": "",
-        "stderr": "Code execution sandbox is currently unavailable.",
-        "timed_out": False,
-        "infrastructure_error": True,
-    }
+
+    def fake_runner(_):
+        return {
+            "success": False,
+            "return_code": None,
+            "stdout": "",
+            "stderr": "Code execution sandbox is currently unavailable.",
+            "timed_out": False,
+            "infrastructure_error": True,
+        }
 
     evidence = build_code_evidence(code, runner=fake_runner)
 

@@ -75,8 +75,8 @@ def test_path_traversal_in_java_class_name():
 def test_secret_redaction_in_error_messages():
     """Verify API keys and sensitive tokens are redacted from client error responses."""
     test_cases = [
-        ("Failed with key AIzaSyA1B2C3D4E5F6G7H8I9J0K1L2M3N4O5P6", "[REDACTED]"),
-        ("Error AQ.1234567890abcdef1234567890abcdef1234567890", "[REDACTED]"),
+        ("Failed with key AIzaSyMockTestKey1234567890abcdef12345", "[REDACTED]"),
+        ("Error AQ.mock_test_token_1234567890abcdef1234567890abcdef", "[REDACTED]"),
         ("Regular error: division by zero", "Regular error: division by zero"),
         ("", "An unexpected error occurred."),
     ]

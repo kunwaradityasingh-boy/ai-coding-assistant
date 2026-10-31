@@ -24,17 +24,28 @@ The assistant supports three operational modes, configurable via `.env` (`AI_MOD
 
 ## Documentation
 
-Comprehensive project documentation appropriate for academic evaluation and production operations is available in the [`docs/`](docs/) directory:
+Comprehensive project documentation is available in the [`docs/`](docs/) directory:
 
 - [Software Requirements Specification (SRS)](docs/SRS.md): Formal IEEE 830-style specification of functional, non-functional, security, and interface requirements.
 - [High-Level Design (HLD)](docs/HLD.md): System architecture, tier decomposition, container security boundary, and threat modeling.
 - [Low-Level Design (LLD)](docs/LLD.md): Class diagrams, interface signatures, sequence diagrams, and exhaustive REST API schemas.
-- [Testing Guide & Verification Manual](docs/TESTING_GUIDE.md): Test pyramid, 188-test inventory, execution commands, and documented environmental constraints.
-- [Project Handover & Operational Manual](docs/HANDOVER_GUIDE.md): Prerequisites, installation, `.env` setup, startup commands, and viva demonstration checklist.
-- [Implementation Plan & Roadmap](docs/IMPLEMENTATION_PLAN.md): Completed milestone inventory (Milestones 1–8) and future major-project roadmap.
-- [Offline Mode & Air-Gap Guide](docs/OfflineMode.md): Zero-egress offline operation, Ollama setup, and air-gap verification.
+- [App Flow Document](docs/AppFlow.md): Detailed end-to-end data flow diagrams and UX transitions.
+- [Implementation Plan](docs/IMPLEMENTATION_PLAN.md): Completed milestone inventory (Milestones 1–8) and technical roadmap.
+- [Testing Guide & Verification Manual](docs/TESTING_GUIDE.md): Test pyramid, 204-test inventory, execution commands, and test suites.
+- [Security Audit Report](docs/SECURITY_AUDIT_REPORT.md): Deep-dive defensive security, attack vectors, and container sandbox verification.
+- [Resilience Audit Report](docs/RESILIENCE_AUDIT_REPORT.md): Real-world failure simulation (Docker offline, timeouts, OOM, API rate limits).
+- [Configuration & Feature-Flag Safety Audit](docs/CONFIGURATION_AUDIT_REPORT.md): Safe defaults, feature flags, and dependency audit.
+- [15-Point Security Checklist](docs/FIFTEEN_POINT_SECURITY_CHECKLIST.md): Mandatory production & sandbox controls checklist.
+- [Deployment Guide](docs/DEPLOYMENT_GUIDE.md): Local staging, Docker Compose orchestration, and Windows setup.
+- [Environment Configuration Guide](docs/ENVIRONMENT_CONFIGURATION_GUIDE.md): Complete environment variable specification and defaults.
+- [REST API Documentation](docs/API_DOCUMENTATION.md): Endpoint specifications, request/response JSON schemas, and error codes.
+- [User Guide](docs/USER_GUIDE.md): Step-by-step developer walkthrough for editor, sandbox, review, fix, and tutor.
+- [Known Limitations](docs/KNOWN_LIMITATIONS.md): Operational boundaries, single-file scope, and architectural constraints.
 - [Final Acceptance Test Report](docs/FINAL_ACCEPTANCE_TEST_REPORT.md): Practical live runtime test results and acceptance verdict.
-- [Full Forensic Audit Report](docs/FULL_PROJECT_AUDIT_REPORT.md): Deep-dive security, vulnerability, quality, and architecture audit findings.
+- [Project Handover & Operational Manual](docs/HANDOVER_GUIDE.md): Prerequisites, installation, `.env` setup, startup commands, and viva checklist.
+- [Production Readiness Assessment](docs/PRODUCTION_READINESS_ASSESSMENT.md): Formal release verdict and clearance matrix.
+- [Offline Mode & Air-Gap Guide](docs/OfflineMode.md): Zero-egress offline operation, Ollama setup, and air-gap verification.
+- [Full Forensic Audit Report](docs/FULL_PROJECT_AUDIT_REPORT.md): Architectural forensic audit findings and improvement roadmap.
 
 ---
 
@@ -141,23 +152,23 @@ Use the topbar **Review Mode** selector to switch between **Auto**, **Online**, 
 
 ## Running the Test Suite
 
-The project includes **188 automated tests** (148 unit tests in `tests/` + 40 live integration and acceptance scenarios in `tests/integration/`):
+The project includes **204 automated tests** (unit tests in `tests/`, security resilience tests, and live integration scenarios in `tests/integration/`):
 
-```bash
-# Run the decoupled unit test suite (148 tests):
-pytest -v
+```powershell
+# 1. Run the entire test suite (204 tests):
+.venv\Scripts\pytest -o "addopts=" -v
 
-# Run mode orchestration tests (including air-gap zero cloud egress tests):
-pytest tests/test_review_service_modes.py tests/test_ollama.py -v
+# 2. Run flake8 linter (0 errors):
+.venv\Scripts\flake8 src apps tests scripts --max-line-length 120 --ignore E203,W503
 
-# Run dashboard UI integration tests:
-pytest tests/test_dashboard_ui.py -v
+# 3. Run secret scanner (clean working tree & stage):
+.venv\Scripts\python scripts/check_secrets.py
 
-# Run live Docker integration tests (requires Docker daemon):
-pytest tests/integration/test_docker_runner_live.py tests/integration/test_docker_java_live.py -v
+# 4. Run dependency security audit (0 vulnerabilities):
+.venv\Scripts\pip-audit
 
-# Run entire test suite (all 188 tests):
-pytest -o "addopts=" -v
+# 5. Run live staging smoke tests (requires API on 5000 and Dashboard on 5001):
+.venv\Scripts\python scripts/staging_smoke_test.py
 ```
 
 ---

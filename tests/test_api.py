@@ -209,14 +209,15 @@ def test_analyze_syntax_error(monkeypatch):
 
 
 def test_run_successful_execution(monkeypatch):
-    fake_runner = lambda _: {
-        "success": True,
-        "return_code": 0,
-        "stdout": "123\n",
-        "stderr": "",
-        "timed_out": False,
-        "infrastructure_error": False,
-    }
+    def fake_runner(_):
+        return {
+            "success": True,
+            "return_code": 0,
+            "stdout": "123\n",
+            "stderr": "",
+            "timed_out": False,
+            "infrastructure_error": False,
+        }
     monkeypatch.setitem(app.config, "RUNNER", fake_runner)
     client = app.test_client()
 
@@ -237,14 +238,15 @@ def test_run_successful_execution(monkeypatch):
 
 
 def test_run_runtime_error(monkeypatch):
-    fake_runner = lambda _: {
-        "success": False,
-        "return_code": 1,
-        "stdout": "",
-        "stderr": "ZeroDivisionError: division by zero",
-        "timed_out": False,
-        "infrastructure_error": False,
-    }
+    def fake_runner(_):
+        return {
+            "success": False,
+            "return_code": 1,
+            "stdout": "",
+            "stderr": "ZeroDivisionError: division by zero",
+            "timed_out": False,
+            "infrastructure_error": False,
+        }
     monkeypatch.setitem(app.config, "RUNNER", fake_runner)
     client = app.test_client()
 
@@ -296,14 +298,15 @@ def test_run_rejects_empty_code(monkeypatch):
 
 
 def test_run_timeout(monkeypatch):
-    fake_runner = lambda _: {
-        "success": False,
-        "return_code": None,
-        "stdout": "",
-        "stderr": "Execution timed out.",
-        "timed_out": True,
-        "infrastructure_error": False,
-    }
+    def fake_runner(_):
+        return {
+            "success": False,
+            "return_code": None,
+            "stdout": "",
+            "stderr": "Execution timed out.",
+            "timed_out": True,
+            "infrastructure_error": False,
+        }
     monkeypatch.setitem(app.config, "RUNNER", fake_runner)
     client = app.test_client()
 
@@ -322,14 +325,15 @@ def test_run_timeout(monkeypatch):
 
 
 def test_run_infrastructure_error(monkeypatch):
-    fake_runner = lambda _: {
-        "success": False,
-        "return_code": None,
-        "stdout": "",
-        "stderr": "Code execution sandbox is currently unavailable.",
-        "timed_out": False,
-        "infrastructure_error": True,
-    }
+    def fake_runner(_):
+        return {
+            "success": False,
+            "return_code": None,
+            "stdout": "",
+            "stderr": "Code execution sandbox is currently unavailable.",
+            "timed_out": False,
+            "infrastructure_error": True,
+        }
     monkeypatch.setitem(app.config, "RUNNER", fake_runner)
     client = app.test_client()
 
@@ -508,3 +512,36 @@ def test_rate_limiter_prunes_inactive_ips(monkeypatch):
         assert len(_rate_limit_store["192.168.1.100"]) == 1
 
     _rate_limit_store.clear()
+
+
+def test_cors_origins_defaults():
+    from apps.api.main import _get_allowed_cors_origins
+    defaults = _get_allowed_cors_origins("")
+    assert "http://127.0.0.1:5001" in defaults
+    assert "http://localhost:5001" in defaults
+    assert len(defaults) == 2
+
+
+def test_cors_origins_custom_staging():
+    from apps.api.main import _get_allowed_cors_origins
+    raw = "http://staging.example.com:5001, https://assistant.internal.edu"
+    origins = _get_allowed_cors_origins(raw)
+    assert "http://127.0.0.1:5001" in origins
+    assert "http://localhost:5001" in origins
+    assert "http://staging.example.com:5001" in origins
+    assert "https://assistant.internal.edu" in origins
+    assert len(origins) == 4
+
+
+def test_cors_origins_rejects_wildcard_and_malformed():
+    from apps.api.main import _get_allowed_cors_origins
+    raw = "*, http://valid.example.com:5001, not-a-valid-url, ftp://evil.com, http://bad.com/path"
+    origins = _get_allowed_cors_origins(raw)
+    assert "*" not in origins
+    assert "not-a-valid-url" not in origins
+    assert "ftp://evil.com" not in origins
+    assert "http://bad.com/path" not in origins
+    assert "http://valid.example.com:5001" in origins
+    assert "http://127.0.0.1:5001" in origins
+    assert "http://localhost:5001" in origins
+    assert len(origins) == 3

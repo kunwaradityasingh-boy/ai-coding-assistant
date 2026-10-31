@@ -10,7 +10,8 @@ from src.schemas.evidence import CodeEvidence
 
 SYSTEM_REVIEW_PROMPT = """You are an expert AI code reviewer for beginner programmers.
 Analyze the code and the supplied runtime and static evidence.
-You MUST output ONLY a valid JSON object matching the requested schema. Do not include markdown codeblocks or conversational text."""
+You MUST output ONLY a valid JSON object matching the requested schema.
+Do not include markdown codeblocks or conversational text."""
 
 
 class OllamaReviewer(AIReviewer):

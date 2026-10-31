@@ -5,7 +5,8 @@ Covers Phase 1 through Phase 5:
 - Phase 2: Fix & Verify (clean code, Python/Java auto-repair & sandbox verification, unfixable code honesty)
 - Phase 3: Run Code (Python & Java normal, syntax, runtime, timeout, invalid language)
 - Phase 4: True Offline Verification (zero Gemini egress, Ollama inference, local rules fallback, zero CDN)
-- Phase 5: Security and Resilience (Docker network isolation, read-only rootfs, non-root user, prompt injection, secret scanning)
+- Phase 5: Security and Resilience (Docker network isolation, read-only rootfs, non-root user,
+  prompt injection, secret scanning)
 """
 
 import json
@@ -94,7 +95,11 @@ def test_phase1_live_ollama_qwen25_offline():
     """Verify live Ollama model qwen2.5:3b generates offline reviews."""
     status, data = _post_api(
         "/analyze",
-        {"code": "def greet(name):\n    return f'Hello {name}'\nprint(greet('Audit'))\n", "language": "python", "mode": "offline"},
+        {
+            "code": "def greet(name):\n    return f'Hello {name}'\nprint(greet('Audit'))\n",
+            "language": "python",
+            "mode": "offline",
+        },
     )
     assert status == 200
     assert data["success"] is True
@@ -190,8 +195,8 @@ def test_phase2_python_division_by_zero_fix_and_verified():
     status, data = _post_api("/analyze", {"code": error_code, "language": "python"})
     assert status == 200
     assert data["fix"]["success"] is True
-    assert data["fix"]["fixed_code"] is not None
-    assert "0" not in data["fix"]["fixed_code"] or "if" in data["fix"]["fixed_code"] or "y = 1" in data["fix"]["fixed_code"] or "y = 2" in data["fix"]["fixed_code"]
+    fixed = data["fix"]["fixed_code"]
+    assert "0" not in fixed or "if" in fixed or "y = 1" in fixed or "y = 2" in fixed
     assert data["verification"] is not None
     if not is_docker_available():
         assert data["verification"]["success"] is False
@@ -299,7 +304,10 @@ def test_phase3_python_execution_matrix():
 def test_phase3_java_execution_matrix():
     """Test Java execution matrix: normal, compiler error, runtime error, timeout."""
     if not is_docker_available():
-        status, data = _post_api("/run", {"code": "public class Main { public static void main(String[] args) {} }", "language": "java"})
+        status, data = _post_api(
+            "/run",
+            {"code": "public class Main { public static void main(String[] args) {} }", "language": "java"},
+        )
         assert status == 200
         assert data["success"] is False
         assert "Code execution sandbox is currently unavailable." in data["stderr"]

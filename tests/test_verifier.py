@@ -8,14 +8,15 @@ def test_verifier_defaults_to_run_python_code():
 
 
 def test_verifier_accepts_working_code():
-    fake_runner = lambda _: {
-        "success": True,
-        "return_code": 0,
-        "stdout": "10\n",
-        "stderr": "",
-        "timed_out": False,
-        "infrastructure_error": False,
-    }
+    def fake_runner(_):
+        return {
+            "success": True,
+            "return_code": 0,
+            "stdout": "10\n",
+            "stderr": "",
+            "timed_out": False,
+            "infrastructure_error": False,
+        }
     verifier = Verifier(runner=fake_runner)
 
     code = """x = 10
@@ -67,14 +68,15 @@ if x
 
 
 def test_verifier_rejects_runtime_error():
-    fake_runner = lambda _: {
-        "success": False,
-        "return_code": 1,
-        "stdout": "",
-        "stderr": "ZeroDivisionError: division by zero",
-        "timed_out": False,
-        "infrastructure_error": False,
-    }
+    def fake_runner(_):
+        return {
+            "success": False,
+            "return_code": 1,
+            "stdout": "",
+            "stderr": "ZeroDivisionError: division by zero",
+            "timed_out": False,
+            "infrastructure_error": False,
+        }
     verifier = Verifier(runner=fake_runner)
 
     code = """x = 10
@@ -94,14 +96,15 @@ print(x / y)
 
 
 def test_verifier_rejects_timeout():
-    fake_runner = lambda _: {
-        "success": False,
-        "return_code": -1,
-        "stdout": "",
-        "stderr": "",
-        "timed_out": True,
-        "infrastructure_error": False,
-    }
+    def fake_runner(_):
+        return {
+            "success": False,
+            "return_code": -1,
+            "stdout": "",
+            "stderr": "",
+            "timed_out": True,
+            "infrastructure_error": False,
+        }
     verifier = Verifier(runner=fake_runner)
 
     code = """while True:
@@ -120,14 +123,15 @@ def test_verifier_rejects_timeout():
 
 
 def test_verifier_rejects_semantically_wrong_zero_division_fix():
-    fake_runner = lambda _: {
-        "success": True,
-        "return_code": 0,
-        "stdout": "Cannot divide by zero.\n",
-        "stderr": "",
-        "timed_out": False,
-        "infrastructure_error": False,
-    }
+    def fake_runner(_):
+        return {
+            "success": True,
+            "return_code": 0,
+            "stdout": "Cannot divide by zero.\n",
+            "stderr": "",
+            "timed_out": False,
+            "infrastructure_error": False,
+        }
     verifier = Verifier(runner=fake_runner)
 
     original_code = """a = 100
@@ -152,14 +156,15 @@ print("Cannot divide by zero.")
 
 
 def test_verifier_accepts_verified_zero_division_fix():
-    fake_runner = lambda _: {
-        "success": True,
-        "return_code": 0,
-        "stdout": "Cannot divide by zero.\n",
-        "stderr": "",
-        "timed_out": False,
-        "infrastructure_error": False,
-    }
+    def fake_runner(_):
+        return {
+            "success": True,
+            "return_code": 0,
+            "stdout": "Cannot divide by zero.\n",
+            "stderr": "",
+            "timed_out": False,
+            "infrastructure_error": False,
+        }
     verifier = Verifier(runner=fake_runner)
 
     original_code = """a = 100

@@ -10,7 +10,6 @@ Ensures complete redaction in all console and log outputs.
 """
 
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -259,7 +258,8 @@ def main():
             print(f"  [!] Gitleaks detected {len(history_leaks)} credential(s) in past Git commits:")
             for lk in history_leaks:
                 print(
-                    f"      - Commit {lk['commit']} | {lk['file']}:{lk.get('start_line')} | {lk['rule']} | (match: {lk['masked_secret']})"
+                    f"      - Commit {lk['commit']} | {lk['file']}:{lk.get('start_line')} "
+                    f"| {lk['rule']} | (match: {lk['masked_secret']})"
                 )
         else:
             print("  [+] Git history: CLEAN (0 leaks found by Gitleaks)")

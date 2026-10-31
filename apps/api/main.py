@@ -11,19 +11,19 @@ _REPO_ROOT = str(Path(__file__).resolve().parent.parent.parent)
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from flask import Flask, jsonify, request
-from flask_cors import CORS
+from flask import Flask, jsonify, request  # noqa: E402
+from flask_cors import CORS  # noqa: E402
 
-from src.analysis.evidence_builder import build_code_evidence
-from src.analysis.java_evidence_builder import build_java_evidence
-from src.fixer.java_fixer import JavaFixer
-from src.fixer.local_fixer import LocalFixer
-from src.review.review_service import ReviewService
-from src.runtime.java_runner import run_java_code
-from src.runtime.python_runner import run_python_code
-from src.tutor.local_tutor import LocalTutor
-from src.verification.java_verifier import JavaVerifier
-from src.verification.verifier import Verifier
+from src.analysis.evidence_builder import build_code_evidence  # noqa: E402
+from src.analysis.java_evidence_builder import build_java_evidence  # noqa: E402
+from src.fixer.java_fixer import JavaFixer  # noqa: E402
+from src.fixer.local_fixer import LocalFixer  # noqa: E402
+from src.review.review_service import ReviewService  # noqa: E402
+from src.runtime.java_runner import run_java_code  # noqa: E402
+from src.runtime.python_runner import run_python_code  # noqa: E402
+from src.tutor.local_tutor import LocalTutor  # noqa: E402
+from src.verification.java_verifier import JavaVerifier  # noqa: E402
+from src.verification.verifier import Verifier  # noqa: E402
 
 
 app = Flask(__name__)
@@ -111,12 +111,46 @@ def handle_request_too_large(error):
     ), 413
 
 
-CORS(
-    app,
-    origins=[
+def _get_allowed_cors_origins(raw_cors: str | None = None) -> list[str]:
+    """Resolve and validate allowed CORS origins, enforcing safe defaults.
+
+    Preserves loopback development origins, validates scheme and host formatting,
+    strictly rejects wildcards ('*') and malformed entries, and logs warnings.
+    """
+    default_origins = [
         "http://127.0.0.1:5001",
         "http://localhost:5001",
-    ],
+    ]
+    if raw_cors is None:
+        raw_cors = os.getenv("CORS_ORIGINS", "")
+
+    raw_cors = raw_cors.strip()
+    if not raw_cors:
+        return list(default_origins)
+
+    allowed = list(default_origins)
+    # Strictly validate origin format: http:// or https:// with valid hostname/IP, optional port, no path
+    origin_re = re.compile(r"^https?://[A-Za-z0-9.-]+(?::[0-9]{1,5})?$")
+
+    for origin in [o.strip() for o in raw_cors.split(",") if o.strip()]:
+        if origin == "*":
+            app.logger.warning("Wildcard CORS origin '*' is prohibited for security and will be ignored.")
+            continue
+        if origin_re.match(origin):
+            if origin not in allowed:
+                allowed.append(origin)
+        else:
+            app.logger.warning(
+                "Ignoring malformed CORS origin: '%s'. Format must be http(s)://host[:port].",
+                origin,
+            )
+
+    return allowed
+
+
+CORS(
+    app,
+    origins=_get_allowed_cors_origins(),
 )
 
 
@@ -336,7 +370,9 @@ def analyze_code():
             )
             evidence = build_java_evidence(code, runner=runner)
             fixer = JavaFixer()
-            verifier_factory = lambda r: JavaVerifier(runner=r)
+
+            def verifier_factory(r):
+                return JavaVerifier(runner=r)
         else:
             runner = (
                 app.config.get("RUNNER")
@@ -345,7 +381,9 @@ def analyze_code():
             )
             evidence = build_code_evidence(code, runner=runner)
             fixer = LocalFixer()
-            verifier_factory = lambda r: Verifier(runner=r)
+
+            def verifier_factory(r):
+                return Verifier(runner=r)
 
         # -------------------------------------------------
         # 2. Code Review (Dual-Mode: Online / Offline / Auto)
@@ -410,9 +448,18 @@ def analyze_code():
                         "success": evidence.runtime_result["success"] if evidence.runtime_result else False,
                         "stdout": evidence.runtime_result.get("stdout", "") if evidence.runtime_result else "",
                         "stderr": evidence.runtime_result.get("stderr", "") if evidence.runtime_result else "",
-                        "exit_code": evidence.runtime_result.get("return_code") if evidence.runtime_result else None,
-                        "timed_out": evidence.runtime_result.get("timed_out", False) if evidence.runtime_result else False,
-                        "infrastructure_error": evidence.runtime_result.get("infrastructure_error", False) if evidence.runtime_result else False,
+                        "exit_code": (
+                            evidence.runtime_result.get("return_code")
+                            if evidence.runtime_result else None
+                        ),
+                        "timed_out": (
+                            evidence.runtime_result.get("timed_out", False)
+                            if evidence.runtime_result else False
+                        ),
+                        "infrastructure_error": (
+                            evidence.runtime_result.get("infrastructure_error", False)
+                            if evidence.runtime_result else False
+                        ),
                     } if evidence.runtime_result else None,
                 },
 

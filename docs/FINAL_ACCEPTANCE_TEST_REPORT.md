@@ -18,12 +18,12 @@ All core functionality, sandboxed execution pipelines, AI orchestration modes (A
 However, per security audit findings, **the repository is NOT fully security-clean or production-ready** due to an **OPEN HIGH-SEVERITY RISK**: historical Gemini API key exposure in commit `6dd2211` (`.env.example`), which was preserved in Git history per user decision.
 
 ### Key Verification Metrics
-- **Running Services:** API (Port `5000`) and Dashboard (Port `5001`) freshly restarted and responding cleanly.
-- **Live Practical Tests:** 10/10 feature suites passed against the live HTTP runtime.
-- **Automated Test Suite:** **196 unique tests passed, 0 failures, 0 regressions.**
-- **Security & Sandboxing:** Network egress blocked (`--network none`), filesystem write-protected (`--read-only`), non-root UID execution (`1000:1000`), 64 KB code size limit active, rate limiter active with memory leak protection.
-- **Dependency Audit:** 28 virtualenv tooling CVEs resolved; `pip-audit` confirms 0 vulnerabilities.
-- **Historical Credential Exposure:** **OPEN (HIGH)** in commit `6dd2211`.
+- **Running Services:** API (Port `5000`) and Dashboard (Port `5001`) tested against live runtime and Docker sandboxes.
+- **Automated Test Suite:** **204 unique tests collected, 196 passed, 8 skipped (unlaunched live endpoints), 0 failed.**
+- **Staging Smoke Test Suite:** **8/8 checks passed (100%)** via `scripts/staging_smoke_test.py`.
+- **Security & Sandboxing:** Network egress blocked (`--network none`), filesystem write-protected (`--read-only`), non-root execution (`nobody`/unprivileged), 64 KB code size limit active, rate limiter active with memory leak protection.
+- **Dependency Audit:** `pip-audit` confirms 0 vulnerabilities.
+- **Historical Credential Exposure:** **OPEN (HIGH)** in commit `6dd2211` (preserved per explicit user decision).
 - **Strix Autonomous Scan:** **BLOCKED / INCOMPLETE** (turn limit reached with `qwen2.5:3b`).
 - **Air-Gap Integrity:** In Offline mode, code review operates strictly through local Ollama (`qwen2.5:3b`) or local deterministic rules; zero external network requests are made.
 
