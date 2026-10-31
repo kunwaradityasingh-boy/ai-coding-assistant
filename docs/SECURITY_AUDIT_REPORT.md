@@ -79,8 +79,37 @@ flowchart TD
 
 ---
 
-## 5. Security Verdict & Recommendations
+## 5. Automated Dynamic Penetration Test Suite (Strix Alternative)
 
-### Final Security Status: **CONDITIONAL PASS**
-- **Local Development / Private Staging:** Fully secure, defensively hardened, and approved.
+To satisfy the full dynamic penetration testing requirements when Strix autonomous agents are blocked by 3B model limits, an automated dynamic security assessment suite was implemented in [`scripts/run_pentest.py`](file:///c:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/scripts/run_pentest.py).
+
+### Execution Command:
+```powershell
+.venv\Scripts\python scripts/run_pentest.py
+```
+
+### Summary of Results:
+- **Total Assertions:** **19 / 19 PASSED (100% SUCCESS)**
+- **Raw Evidence Artifact:** [`docs/PENTEST_EVIDENCE.json`](file:///c:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/docs/PENTEST_EVIDENCE.json)
+- **Attack Surface Validated:**
+  1. *HTTP Verb Tampering:* POST to `/health` and GET to `/run` rejected with HTTP 405.
+  2. *Endpoint Probing:* 404 handler returns clean error without Werkzeug/Flask traceback.
+  3. *Access Boundaries:* Loopback IP isolation verified.
+  4. *Injection Defense:* Metacharacters in Java class names (`cat /etc/passwd`, `$(whoami)`) neutralized.
+  5. *Path Traversal:* Directory escape sequences (`../../etc/passwd`) neutralized.
+  6. *CORS Security:* Permitted origins allowed (`http://localhost:5001`); untrusted origins rejected without wildcard fallback.
+  7. *Input Validation:* Empty code strings and malformed JSON rejected with HTTP 400.
+  8. *DoS Defense:* Oversized code (>64KB) rejected with HTTP 400 before execution.
+  9. *Information Disclosure:* Error messages sanitize raw credentials; Dashboard enforces `Cache-Control: no-store`.
+  10. *Sandbox Isolation:* `--network none` blocks outbound sockets; `--read-only` rootfs prevents file writes; unprivileged UID 1000 execution verified.
+  11. *Sandbox Limits:* Process timeouts killed cleanly within 5s window.
+  12. *Air-Gap Privacy:* Offline review mode executes with zero cloud callouts.
+
+---
+
+## 6. Security Verdict & Recommendations
+
+### Final Security Status: **CONDITIONAL PASS (ACCEPTED RISK)**
+- **Local Development / Private Staging:** Fully secure, defensively hardened, and verified with empirical evidence.
+- **Historical Key Exposure:** **OPEN — ACCEPTED SECURITY RISK** per explicit user instruction. The key may remain compromised and the repository cannot receive an unconditional public security sign-off until rotated and cleansed.
 - **Public Multi-Tenant / Public GitHub Release:** **BLOCKED** pending Git history purge of commit `6dd2211` and Google Cloud Console key rotation.
