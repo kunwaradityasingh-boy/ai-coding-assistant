@@ -1,5 +1,6 @@
 import subprocess
 import tempfile
+import uuid
 from pathlib import Path
 
 DOCKER_IMAGE = (
@@ -26,6 +27,7 @@ def _is_docker_infrastructure_error(stderr: str) -> bool:
 
 
 def run_python_code(code: str, timeout: int = 3):
+    container_name = f"sandbox_py_{uuid.uuid4().hex[:12]}"
     with tempfile.TemporaryDirectory() as temp_dir:
         file_path = Path(temp_dir) / "code.py"
         file_path.write_text(code, encoding="utf-8")
@@ -38,6 +40,8 @@ def run_python_code(code: str, timeout: int = 3):
                     "docker",
                     "run",
                     "--rm",
+                    "--name",
+                    container_name,
                     "--user",
                     "1000:1000",
                     "--cap-drop",
@@ -88,6 +92,15 @@ def run_python_code(code: str, timeout: int = 3):
             }
 
         except subprocess.TimeoutExpired:
+            try:
+                subprocess.run(
+                    ["docker", "rm", "-f", container_name],
+                    capture_output=True,
+                    timeout=5,
+                )
+            except Exception:
+                pass
+
             return {
                 "success": False,
                 "return_code": None,

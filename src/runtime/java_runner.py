@@ -1,6 +1,7 @@
 import re
 import subprocess
 import tempfile
+import uuid
 from pathlib import Path
 
 DOCKER_IMAGE = "eclipse-temurin:17-jdk"
@@ -57,6 +58,7 @@ def run_java_code(
     - --security-opt no-new-privileges:true
     """
     class_name = extract_class_name(code)
+    container_name = f"sandbox_java_{uuid.uuid4().hex[:12]}"
 
     with tempfile.TemporaryDirectory() as temp_dir:
         source_file = Path(temp_dir) / f"{class_name}.java"
@@ -75,6 +77,8 @@ def run_java_code(
             "docker",
             "run",
             "--rm",
+            "--name",
+            container_name,
             "--user",
             "1000:1000",
             "--cap-drop",
@@ -139,6 +143,15 @@ def run_java_code(
             }
 
         except subprocess.TimeoutExpired:
+            try:
+                subprocess.run(
+                    ["docker", "rm", "-f", container_name],
+                    capture_output=True,
+                    timeout=5,
+                )
+            except Exception:
+                pass
+
             return {
                 "success": False,
                 "return_code": None,
