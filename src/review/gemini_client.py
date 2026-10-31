@@ -16,12 +16,25 @@ class GeminiClient:
         self.client = genai.Client(api_key=GEMINI_API_KEY)
 
     def generate(self, prompt: str) -> str:
-        response = self.client.models.generate_content(
-            model=GEMINI_MODEL,
-            contents=prompt,
-        )
-
-        return response.text
+        try:
+            response = self.client.models.generate_content(
+                model=GEMINI_MODEL,
+                contents=prompt,
+            )
+            return response.text
+        except errors.ServerError as error:
+            raise RuntimeError(
+                "Gemini service is temporarily unavailable. "
+                "Please try again later."
+            ) from error
+        except errors.APIError as error:
+            raise RuntimeError(
+                "Gemini AI provider error: unable to complete generation."
+            ) from error
+        except Exception as error:
+            raise RuntimeError(
+                "Unexpected error during AI generation."
+            ) from error
 
     def generate_structured(self, prompt: str, response_schema) -> str:
         try:
@@ -40,4 +53,12 @@ class GeminiClient:
             raise RuntimeError(
                 "Gemini service is temporarily unavailable. "
                 "Please try again later."
+            ) from error
+        except errors.APIError as error:
+            raise RuntimeError(
+                "Gemini AI provider error: unable to complete code review."
+            ) from error
+        except Exception as error:
+            raise RuntimeError(
+                "Unexpected AI provider error."
             ) from error

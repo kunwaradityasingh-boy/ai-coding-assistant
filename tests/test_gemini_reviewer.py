@@ -60,6 +60,7 @@ print(x / y)
     assert issue.line == 3
 
     assert "dividing" in issue.message
+    assert issue.suggestion is not None
     assert "divisor" in issue.suggestion
 
     assert result.positive_points == [

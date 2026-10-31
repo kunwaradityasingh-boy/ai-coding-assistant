@@ -7,6 +7,9 @@ from src.verification.verification_result import VerificationResult
 
 class Verifier:
 
+    def __init__(self, runner=None):
+        self.runner = runner if runner is not None else run_python_code
+
     def verify(
         self,
         original_code: str,
@@ -43,11 +46,17 @@ class Verifier:
         # -------------------------------------------------
         # 2. Runtime verification
         # -------------------------------------------------
-        runtime_result = run_python_code(fixed_code)
+        runtime_result = self.runner(fixed_code)
 
         if not runtime_result["success"]:
 
-            if runtime_result["timed_out"]:
+            if runtime_result.get("infrastructure_error", False):
+                errors.append("Execution sandbox unavailable.")
+                details.append(
+                    "The execution sandbox was unavailable during fix verification."
+                )
+
+            elif runtime_result["timed_out"]:
                 errors.append("Execution timed out.")
                 details.append(
                     "The fixed code did not finish within "

@@ -10,6 +10,7 @@ def test_parse_valid_python():
     assert result["tree"] is not None
     assert result["error"] is None
 
+
 def test_parse_invalid_python():
     code = "x ="
 

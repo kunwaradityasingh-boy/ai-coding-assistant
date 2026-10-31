@@ -1,0 +1,64 @@
+# Docker Compose Orchestration for AI Coding Assistant
+#
+# SECURITY ARCHITECTURE & PRIVILEGE BOUNDARY NOTE:
+# The `api` service mounts `/var/run/docker.sock` to enable `python_runner.py` to spawn
+# ephemeral child containers on the host Docker daemon.
+#
+# IMPORTANT PRIVILEGE IMPLICATIONS:
+# 1. Mounting the Docker socket grants root-equivalent control over the host Docker daemon to the API container.
+#    Therefore, the `api` container must be treated as a privileged, trusted management component.
+# 2. Untrusted student code is NEVER executed inside the `api` container. Instead, `python_runner.py`
+#    spawns an isolated sibling container using:
+#      - --network none (strictly no internet/LAN access)
+#      - --memory 128m (hard RAM ceiling)
+#      - --cpus 0.5 (CPU quota)
+#      - --pids-limit 32 (fork-bomb prevention)
+#      - --read-only (immutable root filesystem)
+#      - --user nobody (unprivileged UID 65534)
+#      - --tmpfs /tmp:rw,noexec,nosuid,size=16m
+# 3. This clean separation ensures that untrusted code runs within an isolated sandbox boundary,
+#    completely decoupled from the trusted API service.
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: ai_coding_assistant_api
+    ports:
+      - "127.0.0.1:5000:5000"
+    env_file:
+      - .env
+    environment:
+      - PORT=5000
+      - FLASK_DEBUG=false
+      - GUNICORN_WORKERS=2
+      - GUNICORN_THREADS=4
+      - RATE_LIMIT_ENABLED=true
+      - RATE_LIMIT_PER_MINUTE=60
+    volumes:
+      # Mount host Docker socket so the runner can launch ephemeral sandboxes
+      - /var/run/docker.sock:/var/run/docker.sock
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile.dashboard
+    container_name: ai_coding_assistant_dashboard
+    ports:
+      - "127.0.0.1:5001:5001"
+    environment:
+      - PORT=5001
+      - FLASK_DEBUG=false
+      - API_URL=http://localhost:5000
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped

@@ -15,22 +15,6 @@ class LocalFixer(Fixer):
 
         runtime_error = evidence.runtime_error
 
-        if not runtime_error:
-            return FixResult(
-                success=False,
-                fixed_code=None,
-                explanation="No automatic local fix is available.",
-                changes=[],
-            )
-
-        if runtime_error.get("type") != "ZeroDivisionError":
-            return FixResult(
-                success=False,
-                fixed_code=None,
-                explanation="No automatic local fix is available.",
-                changes=[],
-            )
-
         try:
             tree = ast.parse(code)
         except SyntaxError:
@@ -44,7 +28,6 @@ class LocalFixer(Fixer):
             )
 
         division_node = None
-
         for node in ast.walk(tree):
             if isinstance(node, ast.BinOp) and isinstance(
                 node.op,
@@ -58,8 +41,49 @@ class LocalFixer(Fixer):
                 success=False,
                 fixed_code=None,
                 explanation=(
-                    "A safe division operation could not be identified."
+                    "No automatic local fix is available."
                 ),
+                changes=[],
+            )
+
+        # Check whether zero division is indicated by runtime error OR static AST assignment/call
+        is_zero_division = False
+        if runtime_error and runtime_error.get("type") == "ZeroDivisionError":
+            is_zero_division = True
+        elif not runtime_error or runtime_error.get("type") == "SandboxUnavailable":
+            zero_vars = set()
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Assign):
+                    if isinstance(node.value, ast.Constant) and node.value.value == 0:
+                        for target in node.targets:
+                            if isinstance(target, ast.Name):
+                                zero_vars.add(target.id)
+                elif isinstance(node, ast.FunctionDef):
+                    params = [arg.arg for arg in node.args.args]
+                    for sub in ast.walk(tree):
+                        if (
+                            isinstance(sub, ast.Call)
+                            and isinstance(sub.func, ast.Name)
+                            and sub.func.id == node.name
+                        ):
+                            for idx, arg in enumerate(sub.args):
+                                if (
+                                    idx < len(params)
+                                    and isinstance(arg, ast.Constant)
+                                    and arg.value == 0
+                                ):
+                                    zero_vars.add(params[idx])
+
+            if isinstance(division_node.right, ast.Name) and division_node.right.id in zero_vars:
+                is_zero_division = True
+            elif isinstance(division_node.right, ast.Constant) and division_node.right.value == 0:
+                is_zero_division = True
+
+        if not is_zero_division:
+            return FixResult(
+                success=False,
+                fixed_code=None,
+                explanation="No automatic local fix is available.",
                 changes=[],
             )
 

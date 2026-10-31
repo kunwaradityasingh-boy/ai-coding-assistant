@@ -10,3 +10,4 @@ class CodeEvidence:
     static_issues: list[dict] = field(default_factory=list)
     runtime_result: dict | None = None
     runtime_error: dict | None = None
+    language: str = "python"

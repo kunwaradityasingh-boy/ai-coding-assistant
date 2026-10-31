@@ -5,12 +5,16 @@ from src.schemas.evidence import CodeEvidence
 from src.runtime.python_runner import run_python_code
 
 
-def build_code_evidence(code: str) -> CodeEvidence:
+def build_code_evidence(
+    code: str,
+    runner=None,
+) -> CodeEvidence:
     parse_result = parse_python_code(code)
 
     if parse_result["success"]:
         static_issues = analyze_with_flake8(code)
-        runtime_result = run_python_code(code)
+        execution_runner = runner or run_python_code
+        runtime_result = execution_runner(code)
 
         runtime_error = None
 

@@ -1,19 +1,104 @@
 import os
+import re
+import subprocess
+import sys
+import time
+from collections import defaultdict
+from pathlib import Path
+
+# Ensure repository root is on sys.path for direct script execution
+_REPO_ROOT = str(Path(__file__).resolve().parent.parent.parent)
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
 
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 
 from src.analysis.evidence_builder import build_code_evidence
+from src.analysis.java_evidence_builder import build_java_evidence
+from src.fixer.java_fixer import JavaFixer
 from src.fixer.local_fixer import LocalFixer
 from src.review.review_service import ReviewService
+from src.runtime.java_runner import run_java_code
 from src.runtime.python_runner import run_python_code
 from src.tutor.local_tutor import LocalTutor
+from src.verification.java_verifier import JavaVerifier
 from src.verification.verifier import Verifier
 
 
 app = Flask(__name__)
 
 app.config["MAX_CONTENT_LENGTH"] = 1 * 1024 * 1024
+
+_rate_limit_store = defaultdict(list)
+
+
+def _is_docker_available() -> bool:
+    try:
+        proc = subprocess.run(
+            ["docker", "info"],
+            capture_output=True,
+            timeout=4,
+        )
+        return proc.returncode == 0
+    except Exception:
+        return False
+
+
+def _is_ollama_available() -> bool:
+    try:
+        from src.review.ollama_client import OllamaClient
+        return OllamaClient().is_available(timeout=1.0)
+    except Exception:
+        return False
+
+
+def _sanitize_error_message(message: str) -> str:
+    if not message:
+        return "An unexpected error occurred."
+    sanitized = re.sub(
+        r"(AIzaSy[A-Za-z0-9_-]{33}|AQ\.[A-Za-z0-9_-]{40,}|[A-Za-z0-9_-]{32,})",
+        "[REDACTED]",
+        str(message),
+    )
+    return sanitized
+
+
+def _check_rate_limit():
+    """Lightweight in-memory IP rate limiter.
+
+    Bypassed when app.config["TESTING"] is True or
+    app.config["RATE_LIMIT_ENABLED"] is False.
+    """
+    if app.config.get("TESTING", False) or not app.config.get(
+        "RATE_LIMIT_ENABLED", True
+    ):
+        return None
+
+    limit = app.config.get("RATE_LIMIT_PER_MINUTE", 60)
+    client_ip = request.remote_addr or "127.0.0.1"
+    now = time.time()
+    window_start = now - 60.0
+
+    timestamps = [t for t in _rate_limit_store[client_ip] if t > window_start]
+    if timestamps:
+        _rate_limit_store[client_ip] = timestamps
+    else:
+        _rate_limit_store.pop(client_ip, None)
+
+    if len(timestamps) >= limit:
+        response = jsonify(
+            {
+                "success": False,
+                "error": "Too many requests. Please slow down.",
+            }
+        )
+        response.status_code = 429
+        response.headers["Retry-After"] = "60"
+        return response
+
+    _rate_limit_store[client_ip].append(now)
+    return None
 
 
 @app.errorhandler(413)
@@ -28,7 +113,10 @@ def handle_request_too_large(error):
 
 CORS(
     app,
-    origins=["http://127.0.0.1:5001"],
+    origins=[
+        "http://127.0.0.1:5001",
+        "http://localhost:5001",
+    ],
 )
 
 
@@ -37,8 +125,42 @@ def home():
     return "AI Coding Assistant is running!"
 
 
+@app.get("/health")
+def health_check():
+    from src.review.ai_config import GEMINI_API_KEY, OLLAMA_MODEL
+
+    docker_ok = _is_docker_available()
+    ollama_ok = _is_ollama_available()
+    gemini_configured = bool(GEMINI_API_KEY)
+
+    return jsonify(
+        {
+            "status": "healthy",
+            "docker_sandbox": {
+                "available": docker_ok,
+                "engine": "docker",
+            },
+            "ai_providers": {
+                "gemini": {
+                    "configured": gemini_configured,
+                },
+                "ollama": {
+                    "available": ollama_ok,
+                    "model": OLLAMA_MODEL,
+                },
+            },
+            "supported_languages": ["python", "java"],
+            "supported_modes": ["auto", "online", "offline"],
+        }
+    )
+
+
 @app.post("/run")
 def run_code():
+    rate_limit_error = _check_rate_limit()
+    if rate_limit_error is not None:
+        return rate_limit_error
+
     data = request.get_json(silent=True)
 
     if data is None:
@@ -75,8 +197,39 @@ def run_code():
             }
         ), 400
 
+    max_code_size = app.config.get("MAX_CODE_SIZE", 64 * 1024)
+    if len(code) > max_code_size:
+        return jsonify(
+            {
+                "success": False,
+                "error": f"Code exceeds maximum allowed size of {max_code_size // 1024} KB.",
+            }
+        ), 400
+
+    language = data.get("language", "python").lower()
+    if language not in ("python", "java"):
+        return jsonify(
+            {
+                "success": False,
+                "error": f"Unsupported language: '{language}'. Supported languages: python, java.",
+            }
+        ), 400
+
     try:
-        result = run_python_code(code)
+        if language == "java":
+            runner = (
+                app.config.get("JAVA_RUNNER")
+                if app.config.get("JAVA_RUNNER") is not None
+                else run_java_code
+            )
+        else:
+            runner = (
+                app.config.get("RUNNER")
+                if app.config.get("RUNNER") is not None
+                else run_python_code
+            )
+
+        result = runner(code)
 
         return jsonify(
             {
@@ -85,6 +238,8 @@ def run_code():
                 "stderr": result["stderr"],
                 "return_code": result["return_code"],
                 "timed_out": result["timed_out"],
+                "infrastructure_error": result.get("infrastructure_error", False),
+                "language": language,
             }
         )
 
@@ -103,6 +258,10 @@ def run_code():
 
 @app.post("/analyze")
 def analyze_code():
+    rate_limit_error = _check_rate_limit()
+    if rate_limit_error is not None:
+        return rate_limit_error
+
     data = request.get_json(silent=True)
 
     if data is None:
@@ -139,20 +298,68 @@ def analyze_code():
             }
         ), 400
 
+    max_code_size = app.config.get("MAX_CODE_SIZE", 64 * 1024)
+    if len(code) > max_code_size:
+        return jsonify(
+            {
+                "success": False,
+                "error": f"Code exceeds maximum allowed size of {max_code_size // 1024} KB.",
+            }
+        ), 400
+
+    language = data.get("language", "python").lower()
+    if language not in ("python", "java"):
+        return jsonify(
+            {
+                "success": False,
+                "error": f"Unsupported language: '{language}'. Supported languages: python, java.",
+            }
+        ), 400
+
+    mode = data.get("mode")
+    if mode is not None:
+        mode = str(mode).lower()
+        if mode not in ("auto", "online", "offline"):
+            return jsonify(
+                {
+                    "success": False,
+                    "error": f"Unsupported mode: '{mode}'. Supported modes: auto, online, offline.",
+                }
+            ), 400
+
     try:
-        # -------------------------------------------------
-        # 1. Build deterministic evidence
-        # -------------------------------------------------
-        evidence = build_code_evidence(code)
+        if language == "java":
+            runner = (
+                app.config.get("JAVA_RUNNER")
+                if app.config.get("JAVA_RUNNER") is not None
+                else run_java_code
+            )
+            evidence = build_java_evidence(code, runner=runner)
+            fixer = JavaFixer()
+            verifier_factory = lambda r: JavaVerifier(runner=r)
+        else:
+            runner = (
+                app.config.get("RUNNER")
+                if app.config.get("RUNNER") is not None
+                else run_python_code
+            )
+            evidence = build_code_evidence(code, runner=runner)
+            fixer = LocalFixer()
+            verifier_factory = lambda r: Verifier(runner=r)
 
         # -------------------------------------------------
-        # 2. Code Review
+        # 2. Code Review (Dual-Mode: Online / Offline / Auto)
         # -------------------------------------------------
-        review_service = ReviewService()
+        review_service = (
+            app.config.get("REVIEW_SERVICE")
+            if app.config.get("REVIEW_SERVICE") is not None
+            else ReviewService()
+        )
 
         review_result = review_service.review(
             code,
             evidence,
+            mode=mode,
         )
 
         # -------------------------------------------------
@@ -168,8 +375,6 @@ def analyze_code():
         # -------------------------------------------------
         # 4. Automatic Fix
         # -------------------------------------------------
-        fixer = LocalFixer()
-
         fix_result = fixer.fix(
             code,
             evidence,
@@ -181,7 +386,7 @@ def analyze_code():
         verification_result = None
 
         if fix_result.success and fix_result.fixed_code:
-            verifier = Verifier()
+            verifier = verifier_factory(runner)
 
             verification_result = verifier.verify(
                 original_code=code,
@@ -191,9 +396,25 @@ def analyze_code():
         # -------------------------------------------------
         # 6. Final API response
         # -------------------------------------------------
+        effective_mode = mode or getattr(review_service, "mode", "auto")
         return jsonify(
             {
                 "success": True,
+                "language": language,
+                "mode": effective_mode,
+
+                "evidence": {
+                    "syntax_valid": evidence.syntax_valid,
+                    "static_issues_count": len(evidence.static_issues),
+                    "runtime": {
+                        "success": evidence.runtime_result["success"] if evidence.runtime_result else False,
+                        "stdout": evidence.runtime_result.get("stdout", "") if evidence.runtime_result else "",
+                        "stderr": evidence.runtime_result.get("stderr", "") if evidence.runtime_result else "",
+                        "exit_code": evidence.runtime_result.get("return_code") if evidence.runtime_result else None,
+                        "timed_out": evidence.runtime_result.get("timed_out", False) if evidence.runtime_result else False,
+                        "infrastructure_error": evidence.runtime_result.get("infrastructure_error", False) if evidence.runtime_result else False,
+                    } if evidence.runtime_result else None,
+                },
 
                 "review": {
                     "summary": review_result.summary,
@@ -230,6 +451,11 @@ def analyze_code():
                 "verification": (
                     {
                         "success": verification_result.success,
+                        "status": getattr(
+                            verification_result,
+                            "status",
+                            "VERIFIED" if verification_result.success else "FAILED",
+                        ),
                         "syntax_valid": verification_result.syntax_valid,
                         "runtime_success": verification_result.runtime_success,
                         "errors": verification_result.errors,
@@ -240,6 +466,18 @@ def analyze_code():
                 ),
             }
         )
+
+    except RuntimeError as err:
+        app.logger.warning(
+            "Analysis runtime failure: %s", err
+        )
+
+        return jsonify(
+            {
+                "success": False,
+                "error": _sanitize_error_message(str(err)),
+            }
+        ), 502
 
     except Exception:
         app.logger.exception(
@@ -260,6 +498,10 @@ if __name__ == "__main__":
         "false",
     ).lower() == "true"
 
+    port = int(os.getenv("PORT", "5000"))
+
     app.run(
+        host="0.0.0.0",
+        port=port,
         debug=debug_mode,
     )

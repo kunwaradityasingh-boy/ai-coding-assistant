@@ -2,286 +2,395 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-
     <meta
       name="description"
-      content="AI Coding Assistant - Beginner-friendly Python code review, learning, fixing and verification."
+      content="AI Coding Assistant & Code Review Agent — Professional multi-language code review, tutoring, fixing, and sandbox verification for Python and Java."
     />
+    <title>AI Coding Assistant & Code Review Agent</title>
 
-    <title>AI Coding Assistant</title>
+    <!-- Favicon: Inline SVG data URI for 100% offline branding -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2338bdf8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='16 18 22 12 16 6'%3E%3C/polyline%3E%3Cpolyline points='8 6 2 12 8 18'%3E%3C/polyline%3E%3C/svg%3E" />
+
+    <!-- Offline-ready typography: Native system fonts with zero external CDN dependencies -->
 
     <!-- Main stylesheet -->
     <link
       rel="stylesheet"
-      href="{{ url_for('static', filename='css/style.css') }}"
+      href="{{ url_for('static', filename='css/style.css') }}?v=3.0"
     />
   </head>
 
   <body>
-    <!-- =========================
-         HEADER
-    ========================== -->
-
-    <header>
-      <div class="header-content">
+    <!-- =========================================================
+         TOP APPLICATION HEADER
+    ========================================================== -->
+    <header class="topbar" role="banner">
+      <div class="topbar-left">
         <div class="brand">
-          <div class="brand-icon">🤖</div>
+          <div class="brand-logo" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="16 18 22 12 16 6"></polyline>
+              <polyline points="8 6 2 12 8 18"></polyline>
+              <line x1="12" y1="2" x2="12" y2="22" opacity="0.3"></line>
+            </svg>
+          </div>
+          <div class="brand-info">
+            <h1 class="brand-title">AI Coding Assistant</h1>
+            <span class="brand-badge">Multi-Language Code Review Agent</span>
+          </div>
+        </div>
+      </div>
 
-          <div>
-            <h1>AI Coding Assistant</h1>
-
-            <p>
-              Beginner-friendly Python code review, learning and debugging
-              assistant
-            </p>
+      <!-- Center Controls: Language, Mode & Presets -->
+      <div class="topbar-center">
+        <div class="control-group">
+          <label for="languageSelect" class="control-label">Target Language</label>
+          <div class="select-wrapper">
+            <select id="languageSelect" class="custom-select" onchange="handleLanguageChange()" aria-label="Select Programming Language">
+              <option value="python" selected>Python 3.11</option>
+              <option value="java">Java 17 (OpenJDK)</option>
+            </select>
           </div>
         </div>
 
-        <div class="status-badge">
-          <span class="status-dot"></span>
+        <div class="control-group">
+          <label for="aiModeSelect" class="control-label">Review Mode</label>
+          <div class="select-wrapper">
+            <select id="aiModeSelect" class="custom-select" onchange="handleModeChange()" aria-label="Select AI Review Mode">
+              <option value="auto" selected>Auto (Cloud &rarr; Local)</option>
+              <option value="online">Online (Gemini Cloud)</option>
+              <option value="offline">Offline (Local Ollama / Rules)</option>
+            </select>
+          </div>
+        </div>
 
-          Python Analysis Ready
+        <div class="control-group">
+          <label for="sampleSelect" class="control-label">Presets</label>
+          <div class="select-wrapper">
+            <select id="sampleSelect" class="custom-select" onchange="loadSampleSnippet()" aria-label="Select Example Snippet">
+              <optgroup label="Python Presets">
+                <option value="clean_py" selected>Python: Clean Code</option>
+                <option value="error_py">Python: Division by Zero</option>
+                <option value="syntax_py">Python: Syntax Error</option>
+              </optgroup>
+              <optgroup label="Java Presets">
+                <option value="clean_java">Java: Clean Program</option>
+                <option value="error_java">Java: ArithmeticException</option>
+                <option value="comp_java">Java: Compiler Error</option>
+              </optgroup>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Telemetry & Status -->
+      <div class="topbar-right">
+        <div id="aiModeStatusPill" class="sandbox-pill mode-auto" title="Selected AI Review Mode">
+          <span id="aiModeDot" class="status-dot mode-auto" aria-hidden="true"></span>
+          <span class="sandbox-text">Mode: <strong id="aiModeDisplay">Auto</strong></span>
+        </div>
+        <div id="sandboxStatusPill" class="sandbox-pill checking" title="Security isolation: --network none, --read-only rootfs, non-root user">
+          <span id="sandboxDot" class="status-dot checking" aria-hidden="true"></span>
+          <span class="sandbox-text">Docker Sandbox: <strong id="sandboxStatusText">Checking...</strong></span>
         </div>
       </div>
     </header>
 
-    <!-- =========================
-         MAIN APPLICATION
-    ========================== -->
+    <!-- =========================================================
+         MAIN IDE WORKSPACE LAYOUT
+    ========================================================== -->
+    <main class="ide-workspace" role="main">
+      <!-- LEFT PANE: SOURCE CODE EDITOR -->
+      <section class="pane editor-pane" aria-label="Source Code Editor">
+        <div class="pane-header">
+          <div class="file-tab" id="activeFileTab">
+            <span id="fileIcon" class="file-tab-icon" aria-hidden="true">🐍</span>
+            <span id="fileName" class="file-tab-name">main.py</span>
+            <span id="langPill" class="file-lang-pill">Python</span>
+          </div>
 
-    <main>
-      <!-- =========================
-             CODE EDITOR
-        ========================== -->
-
-      <section class="card">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">💻 Write Your Python Code</h2>
-
-            <p class="card-description">
-              Enter your Python code and let the assistant analyze, explain and
-              verify it.
-            </p>
+          <div class="pane-meta-group">
+            <span id="staleBadge" class="stale-badge hidden" title="Code was modified since last analysis run">
+              ● Modified
+            </span>
+            <span id="lineCount" class="line-counter">Lines: 3</span>
+            <button
+              class="toolbar-action-btn"
+              type="button"
+              title="Copy code to clipboard"
+              onclick="copyCode()"
+            >
+              Copy
+            </button>
+            <button
+              class="toolbar-action-btn"
+              type="button"
+              title="Clear editor contents"
+              onclick="clearCode()"
+            >
+              Clear
+            </button>
           </div>
         </div>
 
-        <!-- Code editor -->
-
-        <div class="editor-wrapper">
-          <div class="editor-topbar">
-            <div class="editor-language">Python</div>
-
-            <div class="editor-dots">
-              <span class="editor-dot"></span>
-
-              <span class="editor-dot"></span>
-
-              <span class="editor-dot"></span>
-            </div>
-          </div>
-
-          <div class="editor-body">
-            <div id="lineNumbers" class="line-numbers" aria-hidden="true"></div>
-
-            <textarea
-              id="codeInput"
-              spellcheck="false"
-              aria-label="Python code editor"
-            >
-x = 10
+        <!-- Editor Gutter & Textarea -->
+        <div class="editor-surface">
+          <div id="lineNumbers" class="editor-gutter" aria-hidden="true"></div>
+          <textarea
+            id="codeInput"
+            class="editor-textarea"
+            spellcheck="false"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            aria-label="Code Editor Input"
+            placeholder="Write or paste Python code here..."
+          >x = 10
 y = 2
-print(x / y)</textarea
-            >
-          </div>
+print(x / y)</textarea>
         </div>
 
-        <!-- Editor information -->
-
+        <!-- Execution Action Toolbar -->
         <div class="editor-footer">
-          <span> 💡 Tip: Start with a small piece of code while testing. </span>
+          <div class="btn-group">
+            <button
+              id="runButton"
+              class="action-btn btn-primary"
+              type="button"
+              onclick="runCode()"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="5 3 19 12 5 21 5 3"></polygon>
+              </svg>
+              <span>Run Code</span>
+            </button>
 
-          <span id="lineCount"> Lines: 3 </span>
-        </div>
-
-        <!-- Buttons -->
-
-        <div class="button-row">
-          <button
-            id="analyzeButton"
-            class="primary-button"
-            type="button"
-            onclick="analyzeCode()"
-          >
-            🔍 Analyze Code
-          </button>
-
-          <button
-            id="runButton"
-            class="run-button"
-            type="button"
-            onclick="runCode()"
-          >
-            ▶ Run Code
-          </button>
-
-          <button class="secondary-button" type="button" onclick="clearCode()">
-            🧹 Clear
-          </button>
-        </div>
-
-        <!-- Loading -->
-
-        <div id="loading" class="loading" role="status" aria-live="polite">
-          ⏳ Analyzing your code... Please wait.
-        </div>
-        <!-- =========================
-          RUN CONSOLE
-         ========================== -->
-
-        <div id="consolePanel" class="console-panel" aria-live="polite">
-          <div class="console-header">
-            <span>Console</span>
-            <span id="consoleStatus">Ready</span>
+            <button
+              id="analyzeButton"
+              class="action-btn btn-secondary"
+              type="button"
+              onclick="analyzeCode()"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <span>Analyze &amp; Review</span>
+            </button>
           </div>
 
-          <div id="consoleOutput" class="console-output">
-            <div class="console-placeholder">
-              Run your Python code to see the output here.
-            </div>
+          <div class="shortcut-tip">
+            <span>Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to Run</span>
           </div>
+        </div>
+
+        <!-- Dynamic Loading Status Banner -->
+        <div id="loading" class="status-banner loading" role="status" aria-live="polite">
+          <div class="spinner-ring" aria-hidden="true"></div>
+          <span id="loadingMessage">Executing in sandboxed container...</span>
         </div>
       </section>
 
-      <!-- =========================
-             RESULTS
-        ========================== -->
+      <!-- RIGHT PANE: RESULTS WORKSPACE -->
+      <section class="pane results-pane" aria-label="Results & Diagnostics">
+        <!-- Results Tab Navigation -->
+        <div class="results-tabbar" role="tablist" aria-label="Results Views">
+          <button
+            id="tabConsoleBtn"
+            class="tab-item active"
+            role="tab"
+            aria-selected="true"
+            aria-controls="panelConsole"
+            onclick="switchTab('console')"
+          >
+            <span>Terminal Output</span>
+            <span id="consoleBadge" class="tab-pill">Ready</span>
+          </button>
 
-      <section id="result" class="card result">
-        <!-- =========================
-                 CODE REVIEW
-            ========================== -->
+          <button
+            id="tabReviewBtn"
+            class="tab-item"
+            role="tab"
+            aria-selected="false"
+            aria-controls="panelReview"
+            onclick="switchTab('review')"
+          >
+            <span>Code Review</span>
+            <span id="issuesCountBadge" class="tab-pill alert hidden">0</span>
+          </button>
 
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">📋 Code Review</h2>
+          <button
+            id="tabTutorBtn"
+            class="tab-item"
+            role="tab"
+            aria-selected="false"
+            aria-controls="panelTutor"
+            onclick="switchTab('tutor')"
+          >
+            <span>Beginner Tutor</span>
+          </button>
 
-            <p class="card-description">
-              Technical findings from the analysis pipeline.
-            </p>
+          <button
+            id="tabFixBtn"
+            class="tab-item"
+            role="tab"
+            aria-selected="false"
+            aria-controls="panelFix"
+            onclick="switchTab('fix')"
+          >
+            <span>Fix &amp; Verify</span>
+            <span id="fixStatusBadge" class="tab-pill success hidden">Verified</span>
+          </button>
+        </div>
+
+        <!-- Stale Results Warning Banner -->
+        <div id="staleNotice" class="stale-alert hidden" role="alert">
+          <span class="stale-alert-icon" aria-hidden="true">⚠️</span>
+          <span class="stale-alert-text">Code was modified after this analysis was performed. Re-run analysis to update findings.</span>
+          <button class="stale-rerun-btn" type="button" onclick="analyzeCode()">Re-analyze</button>
+        </div>
+
+        <!-- TAB CONTENT VIEWPORTS -->
+        <div class="tab-viewports">
+          <!-- 1. TERMINAL CONSOLE PANEL -->
+          <div id="panelConsole" class="tab-viewport active" role="tabpanel" aria-labelledby="tabConsoleBtn">
+            <div class="console-box">
+              <div class="console-topbar">
+                <div class="console-identity">
+                  <span class="console-dot-indicator"></span>
+                  <span class="console-label">CONTAINER EXECUTION STREAM</span>
+                </div>
+                <div class="console-telemetry">
+                  <span id="telemetryLang" class="meta-pill">PYTHON 3.11</span>
+                  <span id="telemetryStatus" class="meta-pill">Status: Idle</span>
+                  <span id="telemetryCode" class="meta-pill">Exit: -</span>
+                </div>
+              </div>
+              <pre id="consoleOutput" class="console-screen" tabindex="0"><span class="terminal-muted">Click "Run Code" or "Analyze &amp; Review" to compile and execute code inside an isolated Docker sandbox.</span></pre>
+            </div>
+          </div>
+
+          <!-- 2. CODE REVIEW PANEL -->
+          <div id="panelReview" class="tab-viewport" role="tabpanel" aria-labelledby="tabReviewBtn">
+            <div class="card-section">
+              <div class="card-section-header">
+                <span class="section-heading">Review Summary</span>
+                <span id="reviewSourceBadge" class="meta-pill">Local Engine</span>
+              </div>
+              <div class="summary-box">
+                <p id="summaryText">No analysis executed yet. Click "Analyze &amp; Review" to inspect code quality.</p>
+              </div>
+            </div>
+
+            <div class="card-section">
+              <div class="card-section-header">
+                <span class="section-heading">Detected Findings</span>
+              </div>
+              <div id="issuesList" class="diagnostics-stack">
+                <div class="empty-placeholder">No issues detected.</div>
+              </div>
+            </div>
+
+            <div class="card-section">
+              <div class="card-section-header">
+                <span class="section-heading">Positive Highlights</span>
+              </div>
+              <div id="positiveList" class="positives-stack">
+                <div class="empty-placeholder">Syntax validation and best practices will appear here.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. BEGINNER TUTOR PANEL -->
+          <div id="panelTutor" class="tab-viewport" role="tabpanel" aria-labelledby="tabTutorBtn">
+            <div class="tutor-hero">
+              <span class="tutor-hero-title">Educational Concept</span>
+              <span id="conceptBadge" class="concept-chip">Code Reasoning</span>
+            </div>
+
+            <div class="card-section">
+              <div class="card-section-header">
+                <span class="section-heading">Socratic Explanation</span>
+              </div>
+              <div class="tutor-box">
+                <p id="explanationText">Run code analysis to receive an explanation of detected concepts and behavior.</p>
+              </div>
+            </div>
+
+            <div class="card-section">
+              <div class="card-section-header">
+                <span class="section-heading">Progressive Hints</span>
+              </div>
+              <div id="hintsAccordion" class="hints-stack">
+                <div class="empty-placeholder">Guided hints will appear when an error or improvement is found.</div>
+              </div>
+            </div>
+
+            <div class="card-section">
+              <div class="card-section-header">
+                <span class="section-heading">Recommended Next Step</span>
+              </div>
+              <div class="nextstep-box">
+                <p id="nextStepText">Follow guided recommendations to resolve issues step-by-step.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. FIX & VERIFY PANEL -->
+          <div id="panelFix" class="tab-viewport" role="tabpanel" aria-labelledby="tabFixBtn">
+            <div class="card-section">
+              <div class="card-section-header">
+                <span class="section-heading">Automated Repair Proposal</span>
+              </div>
+              <div class="fix-info-box">
+                <p id="fixExplanationText">An automated fix proposal is generated when a reliable, deterministic safe fix pattern exists.</p>
+              </div>
+
+              <div id="fixCodeContainer" class="fix-preview-box hidden">
+                <div class="fix-preview-header">
+                  <span class="fix-preview-title">PROPOSED MODIFIED CODE</span>
+                  <button class="apply-fix-btn" type="button" onclick="applyFixedCode()">
+                    Apply to Editor
+                  </button>
+                </div>
+                <pre id="fixedCodeView" class="fixed-code-screen"></pre>
+              </div>
+            </div>
+
+            <div class="card-section">
+              <div class="card-section-header">
+                <span class="section-heading">Sandbox Re-Verification</span>
+              </div>
+              <div id="verificationBox" class="verification-box">
+                <div id="verificationContent" class="empty-placeholder">
+                  Verification runs automatically in an isolated container whenever an automated fix is proposed.
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-
-        <!-- Review summary -->
-
-        <div class="summary-box">
-          <div class="summary-label">Review Summary</div>
-
-          <p id="summary"></p>
-        </div>
-
-        <!-- Issues -->
-
-        <div id="issues"></div>
-
-        <!-- Positive points -->
-
-        <h3>✅ Positive Points</h3>
-
-        <div id="positivePoints"></div>
-
-        <hr class="section-divider" />
-
-        <!-- =========================
-                 LEARNING / TUTOR
-            ========================== -->
-
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">📚 Learn From Your Code</h2>
-
-            <p class="card-description">
-              Understand the problem instead of simply copying a fix.
-            </p>
-          </div>
-        </div>
-
-        <div class="learning-box">
-          <!-- Concept -->
-
-          <span id="concept" class="concept"> Code Reasoning </span>
-
-          <!-- Explanation -->
-
-          <div class="learning-label">Explanation</div>
-
-          <p id="explanation" class="learning-text"></p>
-
-          <!-- Hints -->
-
-          <div class="learning-label">💡 Progressive Hints</div>
-
-          <div id="hints"></div>
-
-          <!-- Next step -->
-
-          <div class="learning-label">➡️ Next Step</div>
-
-          <p id="nextStep" class="learning-text"></p>
-        </div>
-
-        <hr class="section-divider" />
-
-        <!-- =========================
-                 FIXER
-            ========================== -->
-
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">🔧 Suggested Fix</h2>
-
-            <p class="card-description">
-              A local automatic fix is shown when a known safe fix exists.
-            </p>
-          </div>
-        </div>
-
-        <div id="fixSection"></div>
-
-        <hr class="section-divider" />
-
-        <!-- =========================
-                 VERIFICATION
-            ========================== -->
-
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">🛡️ Fix Verification</h2>
-
-            <p class="card-description">
-              Generated fixes are checked before being considered successful.
-            </p>
-          </div>
-        </div>
-
-        <div id="verificationSection"></div>
       </section>
     </main>
 
-    <!-- =========================
-         FOOTER
-    ========================== -->
-
-    <footer>
-      AI Coding Assistant • Python MVP • Review → Learn → Fix → Verify
+    <!-- =========================================================
+         STATUS FOOTER
+    ========================================================== -->
+    <footer class="app-footer" role="contentinfo">
+      <div class="footer-segment">
+        <span class="footer-label">Dual Engine:</span>
+        <span class="footer-val">Python 3.11 &bull; Java 17 (OpenJDK)</span>
+      </div>
+      <div class="footer-segment">
+        <span class="footer-label">Security:</span>
+        <span class="footer-val">--network none &bull; --read-only rootfs &bull; non-root UID 1000 &bull; cgroups</span>
+      </div>
+      <div class="footer-segment">
+        <span class="footer-label">Academic Portfolio Edition</span>
+      </div>
     </footer>
 
-    <!-- =========================
-         JAVASCRIPT
-    ========================== -->
-
-    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    <!-- Application Script -->
+    <script src="{{ url_for('static', filename='js/app.js') }}?v=3.1"></script>
   </body>
 </html>

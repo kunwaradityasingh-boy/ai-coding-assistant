@@ -10,6 +10,7 @@ class LocalTutor(Tutor):
         code: str,
         evidence: CodeEvidence,
     ) -> TutorResult:
+        lang_name = "Java" if getattr(evidence, "language", "python") == "java" else "Python"
 
         if evidence.runtime_error:
             error_type = evidence.runtime_error.get("type")
@@ -41,16 +42,34 @@ class LocalTutor(Tutor):
                     ),
                 )
 
-            if error_type == "ZeroDivisionError":
+            if error_type == "SandboxUnavailable":
+                return TutorResult(
+                    explanation=(
+                        "Code execution could not be completed because the "
+                        "execution sandbox is currently unavailable. This is an "
+                        "environment issue, not an error in your code."
+                    ),
+                    hints=[
+                        "Your code was not executed due to an infrastructure issue.",
+                        "You do not need to modify your code to fix this problem.",
+                        "Ensure the Docker sandbox environment is running and retry.",
+                    ],
+                    concept="Sandbox environment",
+                    next_step=(
+                        "Check that the execution sandbox is running and retry executing your code."
+                    ),
+                )
+
+            if error_type in ("ZeroDivisionError", "ArithmeticException"):
                 return TutorResult(
                     explanation=(
                         f"Line {line} tries to divide a number by zero. "
-                        "Python does not allow division by zero."
+                        f"{lang_name} does not allow division by zero."
                     ),
                     hints=[
                         "Look at the value of the divisor.",
                         "What happens when the divisor is 0?",
-                        ("Can you check the divisor before " "performing division?"),
+                        ("Can you check the divisor before performing division?"),
                     ],
                     concept="Division by zero",
                     next_step=(
@@ -74,14 +93,15 @@ class LocalTutor(Tutor):
             )
 
         if not evidence.syntax_valid:
+            syntax_concept = "Python syntax" if lang_name == "Python" else "Java syntax"
             return TutorResult(
-                explanation=("Python could not understand the structure of the code."),
+                explanation=(f"{lang_name} could not understand the structure of the code."),
                 hints=[
                     "Look at the reported line.",
                     "Check brackets, indentation, and punctuation.",
-                    "Compare the line with normal Python syntax.",
+                    f"Compare the line with normal {lang_name} syntax.",
                 ],
-                concept="Python syntax",
+                concept=syntax_concept,
                 next_step=("Correct the syntax and run the code again."),
             )
 
