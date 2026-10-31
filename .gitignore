@@ -1,6 +1,23 @@
+# Local security scan artifacts
+strix_runs/
+.strix/
+.scratch/
+
+# Temporary testing artifacts
+scratch/
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+
+# Python artifacts
 .venv/
 __pycache__/
 .pytest_cache/
-.env
-*.pyc
+*.py[cod]
+
+# Local IDE and OS files
 .vscode/
+.DS_Store
+Thumbs.db

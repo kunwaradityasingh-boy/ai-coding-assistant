@@ -13,22 +13,24 @@
 This report presents the complete forensic audit, defensive security evaluation, code quality assessment, and operational roadmap for the **AI Coding Assistant & Code Review Agent**.
 
 ### Key Highlights
-- **Overall Project Health: Production-Ready for Local/Air-Gapped Deployment.** The codebase demonstrates high engineering rigor, clear separation of concerns, robust Docker execution sandboxing (`--network none`, `--read-only`, non-root UID 1000), and a genuine tri-mode review engine (Auto, Online, Offline) with deterministic fallback.
+- **Overall Project Status: FUNCTIONAL & LOCAL DEFENSIVELY HARDENED; NOT PRODUCTION-READY.** The codebase demonstrates high engineering rigor, clear separation of concerns, robust Docker execution sandboxing (`--network none`, `--read-only`, non-root UID 1000), and a genuine tri-mode review engine (Auto, Online, Offline). However, the repository is **not fully security-clean or production-ready** due to an **OPEN HIGH-SEVERITY SECURITY RISK**: a confirmed historical Gemini API key exposure in commit `6dd2211ac4ea688e156dd14ad96d76a2476b436a` in `.env.example`.
 - **Defects Repaired During Audit:**
   1. *Python Error Parser Incomplete Regex (CONFIRMED & FIXED):* `src/runtime/error_parser.py` failed to parse exceptions that did not end in `Error` (e.g. `Exception`, `StopIteration`, `KeyboardInterrupt`) or exceptions with empty error messages (`ValueError()`). Fixed by capturing standard Python identifier patterns on the final traceback line and added 4 regression unit tests.
   2. *Java Fixer Output Schema Violation (CONFIRMED & FIXED):* `src/fixer/java_fixer.py` returned `list[dict]` for its `changes` attribute, violating the strict `FixResult.changes: list[str]` contract. Fixed to return human-readable `list[str]`.
   3. *Gemini Reviewer Markdown Fence Stripping (CONFIRMED & FIXED):* `src/review/gemini_reviewer.py` lacked markdown JSON fence stripping (` ```json ... ``` `), which occasionally caused JSON deserialization failures when the LLM enclosed JSON payloads in markdown formatting. Added `_clean_json_text()` matching `OllamaReviewer`.
   4. *Empty Placeholder Module (CONFIRMED & CLEANED):* Documented placeholder `src/security/__init__.py`.
-- **Test Suite Verification: 181 Unique Tests Passed, 0 Failures.**
-  - Core Unit & UI Suite: **138 tests passed** in 29.71s.
-  - End-to-End Audit Integration Suite: **19 tests passed** in 92.02s.
-  - Live Docker Java & Python Sandbox Suite: **16 tests passed** in 25.61s.
+  5. *Virtualenv Tooling Vulnerabilities (CONFIRMED & FIXED):* Resolved 28 known CVEs in virtualenv base tooling (`pip`, `setuptools`, `certifi`, `pyasn1`, `werkzeug`) via targeted dependency upgrades. `pip-audit` reports 0 vulnerabilities.
+- **Test Suite Verification: 188 Unique Automated Tests Passed, 0 Failures.**
+  - Core Unit & UI Suite: **145 tests passed** in 42.00s.
+  - End-to-End Audit Integration Suite: **19 tests passed** in 91.49s.
+  - Live Docker Java & Python Sandbox Suite: **16 tests passed** in 32.00s.
   - Live Offline Phase 5 Suite: **8 tests passed** in 13.69s.
   - Frontend JavaScript Syntax & Static Lint: **Clean (Exit code 0)**.
-- **Defensive Malware & Secrets Verdict:**
-  - **No suspicious indicators found in the inspected scope.**
-  - Zero secrets or API keys committed in git history.
-  - Zero unauthorized outbound telemetry in Offline mode.
+- **Defensive Security & Secrets Verdict:**
+  - **Working Tree & Current Staged Changes:** **CLEAN.** Zero unmasked secrets or local machine paths in tracked files.
+  - **Virtualenv Dependencies:** **CLEAN.** 0 vulnerabilities via `pip-audit`.
+  - **Historical Credential Exposure:** **OPEN (HIGH SEVERITY).** Gitleaks identified a valid Gemini API key committed in `.env.example` in commit `6dd2211ac4ea688e156dd14ad96d76a2476b436a`. Per explicit user decision, history rewriting and key rotation were not executed; this finding remains an active open risk in Git history.
+  - **Strix Autonomous Security Scanner:** **BLOCKED / INCOMPLETE.** Evaluated against `http://127.0.0.1:5000` with `ollama/qwen2.5:3b`. Model reasoning limitations caused turn budget exhaustion (40 turns exceeded) and tool failure on `finish_scan` (turn 31), leaving coverage gaps. Honest verdict: BLOCKED/INCOMPLETE, not PASS.
 
 ---
 
@@ -285,6 +287,8 @@ The sandbox implementation in `src/runtime/python_runner.py` and `src/runtime/ja
 | **SEC-01** | Medium | Confirmed | `docker-compose.yml` | API container mounts `/var/run/docker.sock` and bound ports to `0.0.0.0`. | Host daemon access if API is compromised; LAN exposure. | Hardened compose to bind to `127.0.0.1:5000:5000` and `127.0.0.1:5001:5001`. Documented rootless/gVisor requirement for public multi-tenant SaaS. | **HARDENED & DOCUMENTED** |
 | **SEC-02** | Low | Confirmed | `apps/api/main.py` | In-memory rate limiting existed but inactive IP entries accumulated without pruning. | Memory leak over long periods with high distinct IP churn. | Added dictionary pruning for expired client IPs. Verified via `test_rate_limiter_prunes_inactive_ips`. | **FIXED & VERIFIED** |
 | **SEC-03** | Medium | Confirmed | `apps/api/main.py` | No explicit code length ceiling on `/run` and `/analyze` inputs (only 1MB body limit). | Potential AST/lint/Docker resource exhaustion on oversized single submissions. | Enforced 64 KB code size limit returning 400 Bad Request. Verified via regression tests in `test_api.py`. | **FIXED & VERIFIED** |
+| **SEC-04** | High | Confirmed | `.env.example` (Commit `6dd2211`) | Historical Gemini API key committed to repository history. | Potential unauthorized cloud usage/billing if active and cloned from public remote. | User decision: Key rotation and history rewriting deferred. Repository is NOT production-ready. | **OPEN (HIGH RISK)** |
+| **SEC-05** | Medium | Confirmed | Strix Pen-Testing Setup | Strix with `ollama/qwen2.5:3b` exhausted turn budget (40 turns) and failed tool `finish_scan` (turn 31). | Automated penetration testing scan incomplete; coverage gaps remain. | Requires larger cloud/local LLM with strong tool-calling capabilities for autonomous pen-testing. | **BLOCKED / INCOMPLETE** |
 | **REL-01** | Medium | Confirmed | `src/runtime/python_runner.py`, `src/runtime/java_runner.py` | Missing local Docker image errors ("unable to find image", "pull access denied") returned exit code 125 as student code failures. | Confusing error messages displayed to students in offline environments. | Added missing image and pull error markers to `_is_docker_infrastructure_error` to report actionable sandbox unavailability. Verified via runner tests. | **FIXED & VERIFIED** |
 | **UX-01** | Low | Confirmed | `apps/dashboard/templates/index.html` | Referenced Google Fonts CDN (`fonts.googleapis.com`). | Dashboard would stall or look broken in true offline / air-gapped environments. | Replaced with native modern system font stack (`-apple-system, Segoe UI...`). | **FIXED & VERIFIED** |
 | **UX-02** | Low | Confirmed | `apps/dashboard/templates/index.html` | Browser console reported 404 for missing `/favicon.ico`. | Unnecessary console errors. | Added embedded SVG data URI favicon. | **FIXED & VERIFIED** |
@@ -395,5 +399,22 @@ All changes made are strictly targeted bug fixes, security hardening, and test a
 ## 19. Defensive Malware Verdict
 
 - **Verdict:** **No suspicious indicators found in the inspected scope.**
-- **Scope Inspected:** All Python files, shell scripts, JavaScript assets, Dockerfiles, and compose configurations in `c:\Users\kunwa\OneDrive\Desktop\ai-coding-assistant`.
+- **Scope Inspected:** All Python files, shell scripts, JavaScript assets, Dockerfiles, and compose configurations in `ai-coding-assistant`.
 - **Confidence Level:** High within the static codebase; validated by clean dependency manifests, absence of hidden outbound network triggers, strict Docker container boundaries, and clean test executions.
+
+---
+
+## 20. Final Security Posture & Unresolved Risks Summary
+
+| Check / Domain | Result | Evidence / Notes |
+| :--- | :---: | :--- |
+| **Automated Test Suite** | **PASS (188/188)** | 145 unit/UI, 16 Docker live, 19 audit e2e, 8 live offline pass with 0 failures. |
+| **Working Tree & Staged Changes** | **PASS** | 100% clean of raw secrets, credentials, and local machine paths. |
+| **Dependency Vulnerabilities** | **PASS** | 28 known CVEs in virtualenv tooling resolved via targeted upgrades; `pip-audit` reports 0 vulnerabilities. |
+| **Docker Sandboxing** | **PASS** | `--network none`, `--read-only` rootfs, non-root UID 1000:1000 verified. |
+| **Git Tracking Hygeine** | **PASS** | `strix_runs/`, `scratch/`, `.env*` removed from tracking; `.gitignore` enforced. |
+| **Historical Credential Exposure** | **OPEN (HIGH)** | Confirmed Gemini API key in commit `6dd2211` (`.env.example`). Per user authorization, history rewriting and key rotation were deferred. |
+| **Strix Autonomous Pen-Test** | **BLOCKED / INCOMPLETE** | Model `qwen2.5:3b` exhausted 40 turns and failed `finish_scan` tool call at turn 31. Not marked as PASS. |
+
+### Final Engineering Verdict
+The application is functionally complete and defensively hardened for single-user local development. However, **the repository is NOT fully security-clean or production-ready** due to the open historical API key exposure in Git history. Production deployment or public repository publication requires revoking the exposed credential and rewriting historical Git blobs via `git-filter-repo`.

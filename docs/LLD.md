@@ -16,23 +16,23 @@ The project repository (`ai-coding-assistant`) is organized into cohesive module
 
 | Subsystem / Layer | Physical Directory | Primary Source Files | Functional Responsibility |
 | :--- | :--- | :--- | :--- |
-| **Domain Schemas** | `src/schemas/` | [`evidence.py`](file:///C:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/src/schemas/evidence.py) | Canonical data transfer objects (CodeEvidence). |
-| **AST & Parsers** | `src/parser/` | [`ast_parser.py`](file:///C:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/src/parser/ast_parser.py), [`java_parser.py`](file:///C:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/src/parser/java_parser.py) | Structural AST validation (Python) and syntax heuristics (Java). |
-| **Runtime Sandboxes** | `src/runtime/` | [`python_runner.py`](file:///C:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/src/runtime/python_runner.py), [`java_runner.py`](file:///C:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/src/runtime/java_runner.py), [`error_parser.py`](file:///C:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/src/runtime/error_parser.py), [`java_error_parser.py`](file:///C:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/src/runtime/java_error_parser.py) | Ephemeral Docker container lifecycles, resource limits, and stderr parsing. |
-| **Evidence Pipeline** | `src/analysis/` | [`evidence_builder.py`](file:///C:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/src/analysis/evidence_builder.py), [`java_evidence_builder.py`](file:///C:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/src/analysis/java_evidence_builder.py), [`flake8_analyzer.py`](file:///C:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/src/analysis/flake8_analyzer.py) | Synthesizing AST, static linter issues, and runtime execution traces. |
-| **AI Review Service** | `src/review/` | [`review_service.py`](file:///C:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/src/review/review_service.py), [`gemini_reviewer.py`](file:///C:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/src/review/gemini_reviewer.py), [`ollama_reviewer.py`](file:///C:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/src/review/ollama_reviewer.py), [`local_reviewer.py`](file:///C:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/src/review/local_reviewer.py), [`ollama_client.py`](file:///C:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/src/review/ollama_client.py), [`gemini_client.py`](file:///C:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/src/review/gemini_client.py) | Tri-mode review orchestration (Auto, Online, Offline) and prompt engineering. |
-| **Automated Repair** | `src/fixer/` | [`local_fixer.py`](file:///C:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/src/fixer/local_fixer.py), [`java_fixer.py`](file:///C:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/src/fixer/java_fixer.py) | Targeted deterministic patching for division-by-zero exceptions. |
-| **Verification** | `src/verification/` | [`verifier.py`](file:///C:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/src/verification/verifier.py), [`java_verifier.py`](file:///C:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/src/verification/java_verifier.py) | Independent containerized re-execution and semantic verification. |
-| **Pedagogical Tutor**| `src/tutor/` | [`local_tutor.py`](file:///C:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/src/tutor/local_tutor.py) | Socratic explanation, concept extraction, and spoiler-free hints. |
-| **API Gateway** | `apps/api/` | [`main.py`](file:///C:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/apps/api/main.py), [`wsgi.py`](file:///C:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/apps/api/wsgi.py) | REST API endpoints, in-memory IP rate limiting, request validation. |
-| **Presentation Tier**| `apps/dashboard/` | [`app.py`](file:///C:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/apps/dashboard/app.py), `static/js/app.js`, `templates/index.html` | Dark-mode IDE web interface, mode selector, console output, review tabs. |
+| **Domain Schemas** | `src/schemas/` | [`evidence.py`](../src/schemas/evidence.py) | Canonical data transfer objects (CodeEvidence). |
+| **AST & Parsers** | `src/parser/` | [`ast_parser.py`](../src/parser/ast_parser.py), [`java_parser.py`](../src/parser/java_parser.py) | Structural AST validation (Python) and syntax heuristics (Java). |
+| **Runtime Sandboxes** | `src/runtime/` | [`python_runner.py`](../src/runtime/python_runner.py), [`java_runner.py`](../src/runtime/java_runner.py), [`error_parser.py`](../src/runtime/error_parser.py), [`java_error_parser.py`](../src/runtime/java_error_parser.py) | Ephemeral Docker container lifecycles, resource limits, and stderr parsing. |
+| **Evidence Pipeline** | `src/analysis/` | [`evidence_builder.py`](../src/analysis/evidence_builder.py), [`java_evidence_builder.py`](../src/analysis/java_evidence_builder.py), [`flake8_analyzer.py`](../src/analysis/flake8_analyzer.py) | Synthesizing AST, static linter issues, and runtime execution traces. |
+| **AI Review Service** | `src/review/` | [`review_service.py`](../src/review/review_service.py), [`gemini_reviewer.py`](../src/review/gemini_reviewer.py), [`ollama_reviewer.py`](../src/review/ollama_reviewer.py), [`local_reviewer.py`](../src/review/local_reviewer.py), [`ollama_client.py`](../src/review/ollama_client.py), [`gemini_client.py`](../src/review/gemini_client.py) | Tri-mode review orchestration (Auto, Online, Offline) and prompt engineering. |
+| **Automated Repair** | `src/fixer/` | [`local_fixer.py`](../src/fixer/local_fixer.py), [`java_fixer.py`](../src/fixer/java_fixer.py) | Targeted deterministic patching for division-by-zero exceptions. |
+| **Verification** | `src/verification/` | [`verifier.py`](../src/verification/verifier.py), [`java_verifier.py`](../src/verification/java_verifier.py) | Independent containerized re-execution and semantic verification. |
+| **Pedagogical Tutor**| `src/tutor/` | [`local_tutor.py`](../src/tutor/local_tutor.py) | Socratic explanation, concept extraction, and spoiler-free hints. |
+| **API Gateway** | `apps/api/` | [`main.py`](../apps/api/main.py), [`wsgi.py`](../apps/api/wsgi.py) | REST API endpoints, in-memory IP rate limiting, request validation. |
+| **Presentation Tier**| `apps/dashboard/` | [`app.py`](../apps/dashboard/app.py), `static/js/app.js`, `templates/index.html` | Dark-mode IDE web interface, mode selector, console output, review tabs. |
 
 ---
 
 ## 2. Data Models & Domain Schemas
 
 ### 2.1 CodeEvidence Schema
-Defined in [`src/schemas/evidence.py`](file:///C:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/src/schemas/evidence.py), `CodeEvidence` is the central immutable factsheet passed between analyzers, reviewers, fixers, and tutors.
+Defined in [`src/schemas/evidence.py`](../src/schemas/evidence.py), `CodeEvidence` is the central immutable factsheet passed between analyzers, reviewers, fixers, and tutors.
 
 ```python
 @dataclass
@@ -54,7 +54,7 @@ class CodeEvidence:
 - `static_issues` element structure: `{"line": int, "column": int, "code": str, "message": str}`.
 
 ### 2.2 ReviewResult & ReviewIssue Schemas
-Defined in [`src/review/review_result.py`](file:///C:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/src/review/review_result.py):
+Defined in [`src/review/review_result.py`](../src/review/review_result.py):
 
 ```python
 @dataclass
@@ -74,7 +74,7 @@ class ReviewResult:
 ```
 
 ### 2.3 TutorResult Schema
-Defined in [`src/tutor/tutor_result.py`](file:///C:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/src/tutor/tutor_result.py):
+Defined in [`src/tutor/tutor_result.py`](../src/tutor/tutor_result.py):
 
 ```python
 @dataclass
@@ -86,7 +86,7 @@ class TutorResult:
 ```
 
 ### 2.4 FixResult Schema
-Defined in [`src/fixer/fix_result.py`](file:///C:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/src/fixer/fix_result.py):
+Defined in [`src/fixer/fix_result.py`](../src/fixer/fix_result.py):
 
 ```python
 @dataclass
@@ -98,7 +98,7 @@ class FixResult:
 ```
 
 ### 2.5 VerificationResult Schema
-Defined in [`src/verification/verification_result.py`](file:///C:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/src/verification/verification_result.py):
+Defined in [`src/verification/verification_result.py`](../src/verification/verification_result.py):
 
 ```python
 @dataclass

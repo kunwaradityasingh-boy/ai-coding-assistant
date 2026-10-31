@@ -11,15 +11,20 @@
 
 ## 1. Executive Summary & Verdict
 
-### Final Verdict: **READY FOR FINAL SIGN-OFF**
+### Final Verdict: **LOCAL FUNCTIONALITY VERIFIED; SECURITY CLEANUP OPEN (NOT PRODUCTION-READY)**
 
 All core functionality, sandboxed execution pipelines, AI orchestration modes (Auto, Online, Offline), automated fix-and-verify workflows, and pedagogical tutor features have been thoroughly tested against the live running application. 
+
+However, per security audit findings, **the repository is NOT fully security-clean or production-ready** due to an **OPEN HIGH-SEVERITY RISK**: historical Gemini API key exposure in commit `6dd2211` (`.env.example`), which was preserved in Git history per user decision.
 
 ### Key Verification Metrics
 - **Running Services:** API (Port `5000`) and Dashboard (Port `5001`) freshly restarted and responding cleanly.
 - **Live Practical Tests:** 10/10 feature suites passed against the live HTTP runtime.
 - **Automated Test Suite:** **188 unique tests passed, 0 failures, 0 regressions.**
 - **Security & Sandboxing:** Network egress blocked (`--network none`), filesystem write-protected (`--read-only`), non-root UID execution (`1000:1000`), 64 KB code size limit active, rate limiter active with memory leak protection.
+- **Dependency Audit:** 28 virtualenv tooling CVEs resolved; `pip-audit` confirms 0 vulnerabilities.
+- **Historical Credential Exposure:** **OPEN (HIGH)** in commit `6dd2211`.
+- **Strix Autonomous Scan:** **BLOCKED / INCOMPLETE** (turn limit reached with `qwen2.5:3b`).
 - **Air-Gap Integrity:** In Offline mode, code review operates strictly through local Ollama (`qwen2.5:3b`) or local deterministic rules; zero external network requests are made.
 
 ---
@@ -68,7 +73,7 @@ Each test below was executed directly against the live HTTP services running on 
 ## 4. Offline Verification & Air-Gap Proof
 
 ### Automated Offline-Mode Verification: **VERIFIED PASS**
-- **Test File:** [`tests/integration/test_audit_full.py::test_phase4_offline_mode_zero_gemini_calls_guarantee`](file:///c:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/tests/integration/test_audit_full.py#L225)
+- **Test File:** [`tests/integration/test_audit_full.py::test_phase4_offline_mode_zero_gemini_calls_guarantee`](../tests/integration/test_audit_full.py#L225)
 - **Methodology:** Patched `GeminiClient.generate_structured` with an exception assertion. Submitted requests in Offline mode (`mode: "offline"`).
 - **Result:** Successfully reviewed code via local Ollama and local rule engines. `GeminiClient` was physically never invoked (zero network callouts).
 
@@ -91,7 +96,7 @@ Each test below was executed directly against the live HTTP services running on 
   - *Policy:* Adhered to rule: *"do not waste time repeatedly downloading dependencies. Perform the strongest available browser/UI verification and report the limitation honestly."*
 - **Alternative High-Fidelity UI Verification Performed:**
   1. `node --check apps/dashboard/static/js/app.js` confirmed valid JavaScript syntax (Exit 0).
-  2. Static DOM audit in [`tests/test_dashboard_ui.py`](file:///c:/Users/kunwa/OneDrive/Desktop/ai-coding-assistant/tests/test_dashboard_ui.py) (10 tests passed) validated all button IDs (`#run-btn`, `#analyze-btn`), tabs, badge elements, and mode selectors.
+  2. Static DOM audit in [`tests/test_dashboard_ui.py`](../tests/test_dashboard_ui.py) (10 tests passed) validated all button IDs (`#run-btn`, `#analyze-btn`), tabs, badge elements, and mode selectors.
   3. Live HTTP endpoints confirmed 200 OK responses with matching MIME types for CSS and JS assets.
 
 ---
@@ -150,6 +155,8 @@ The complete automated test suite was executed:
 
 With **188 passing automated tests**, zero outstanding functional defects, strict Docker sandboxing, proven offline review capability, and healthy running services on ports 5000 and 5001:
 
-**Recommendation:** The mini-project is **READY FOR FINAL SIGN-OFF**.
+- **Functional Readiness:** The local application functionality is verified and accepted.
+- **Security Posture:** **NOT PRODUCTION-READY.** The repository has an **OPEN HIGH-SEVERITY RISK** regarding the historical Gemini API key in commit `6dd2211`.
+- **Pre-Production Remediation Required:** Revoking the exposed key in Google AI Studio and rewriting historical Git commits via `git-filter-repo` with a subsequent force-push prior to public hosting or production deployment.
 
 *The next milestone (Professional Documentation Package: SRS, HLD, LLD, and Handover Guide) can proceed upon explicit user approval.*
