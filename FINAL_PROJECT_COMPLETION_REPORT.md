@@ -1,258 +1,315 @@
 # FINAL PROJECT COMPLETION REPORT
-## AI Coding Assistant & Code Review Agent — Full Forensic & Verification Audit
+## AI Coding Assistant & Code Review Agent — Final Security Remediation & 100% Verification Audit
 
 **Project Repository:** `ai-coding-assistant`  
 **GitHub URL:** `https://github.com/kunwaradityasingh-boy/ai-coding-assistant`  
 **Current Branch:** `security/cleanup-strix-artifacts`  
-**Audit & Handover Date:** October 31, 2026  
-**Auditor Roles:** Senior Software Architect, QA Lead, DevSecOps Engineer, AppSec Auditor  
+**Latest Local Commit:** `4973cb9` (`feat(security): add dynamic penetration test suite and final completion report`)  
+**Audit & Remediation Date:** October 31, 2026  
+**Auditor Roles:** Senior Software Architect, QA Lead, DevSecOps Engineer, Application Security Lead  
 
 ---
 
 ## 1. Executive Status Matrix
 
-| Pillar | Status | Core Verification Evidence |
+The following statuses are strictly restricted to: **PASS**, **FAIL**, **BLOCKED**, **ACCEPTED RISK**, or **NOT APPLICABLE**.
+
+| Pillar / Control Domain | Evaluation Status | Core Verification Evidence |
 | :--- | :---: | :--- |
-| **DEVELOPMENT & ARCHITECTURE** | **PASS** | Complete multi-tier system for Python 3.11 and Java 17; zero duplicate modules; zero mock substitutions. |
-| **FUNCTIONAL TESTING** | **PASS** | 204 unique pytest nodes collected; 196 passed, 8 skipped (unlaunched live endpoints), 0 failed. |
-| **DYNAMIC PENETRATION TESTING** | **PASS** | 19/19 live assertions passed across 8 attack categories ([`docs/PENTEST_EVIDENCE.json`](docs/PENTEST_EVIDENCE.json)). |
-| **DEFENSIVE SANDBOX ISOLATION** | **PASS** | Ephemeral Docker containers verified with `--network none`, `--read-only`, UID 1000/nobody, RAM & CPU limits. |
-| **STRIX AUTONOMOUS SCAN** | **BLOCKED** | Local `qwen2.5:3b` model hit turn limits (40 turns); alternative dynamic pen-test executed. |
-| **RESILIENCE & RECOVERY** | **PASS** | 100% graceful degradation verified across Docker outages, process timeouts, OOM, and API errors. |
-| **STAGING SMOKE TESTS** | **PASS** | 8/8 automated smoke checks passed against live API (5000) and Dashboard (5001) instances. |
-| **WORKING TREE & STAGE SECRETS**| **PASS** | 118 Git-tracked files and all staged changes verified clean via `scripts/check_secrets.py`. |
-| **DEPENDENCY VULNERABILITIES** | **PASS** | 0 known vulnerabilities found via `.venv\Scripts\pip-audit`. |
-| **HISTORICAL GIT KEY EXPOSURE** | **ACCEPTED RISK** | Commit `6dd2211` contains Gemini key in `.env.example`; preserved per explicit user constraint. |
-| **DOCUMENTATION SYNCHRONIZATION**| **PASS** | 20 complete, synchronized manuals and reports in `docs/` and root; zero broken references. |
-| **PRODUCTION READINESS** | **BLOCKED** | Unconditional public production readiness blocked by historical Git key exposure. |
+| **Development & Architecture** | **PASS** | Complete multi-tier system for Python 3.11 and Java 17; zero duplicate modules; zero mock substitutions. |
+| **Functional & Unit Testing** | **PASS** | 204 pytest items collected: **198 passed**, 6 skipped, **0 failed** across all test suites. |
+| **Dynamic Penetration Testing** | **PASS** | 19/19 live assertions passed across 8 attack categories ([`docs/PENTEST_EVIDENCE.json`](docs/PENTEST_EVIDENCE.json)). |
+| **Defensive Sandbox Isolation** | **PASS** | Ephemeral Docker containers verified with `--network none`, `--read-only`, UID nobody/unprivileged, RAM & CPU limits. |
+| **Strix Autonomous Security Scan** | **BLOCKED** | Local `qwen2.5:3b` model hit turn limits (40 turns) on 102KB system prompt; alternative dynamic pen-test passed 100%. |
+| **Resilience & Fault Recovery** | **PASS** | 100% graceful degradation verified across Docker outages, process timeouts, OOM, rate limits, and network errors. |
+| **Staging Smoke Testing** | **PASS** | 8/8 automated smoke checks passed against live API (port 5000) and Dashboard (port 5001) instances. |
+| **Working Tree & Staged Secrets** | **PASS** | 121 Git-tracked files and all staged changes verified clean via `scripts/check_secrets.py`. |
+| **Dependency Vulnerabilities** | **PASS** | 0 known vulnerabilities found via `pip-audit -s osv`. |
+| **Historical Credential Revocation** | **PASS** | Historical Gemini key directly tested against Google GenAI API: returned `HTTP 400 (API_KEY_INVALID)`, confirming revocation. |
+| **Git History Secret Cleansing** | **PASS** | `git-filter-repo` cleansed all historical commits and refs; Gitleaks scan of full Git history confirmed **0 leaks found**. |
+| **Replacement Key Configuration** | **PASS** | Replacement Gemini key configured locally in `.env` (gitignored); live structured reviews verified with `gemini-3-flash-preview`. |
+| **Docker Socket Host Privilege** | **ACCEPTED RISK** | API container mounts `/var/run/docker.sock` to spawn isolated sibling containers. Safe for single-tenant / local / lab deployment. |
+| **Code Style & Linting** | **PASS** | `flake8` executed across `src`, `apps`, `tests`, `scripts`: **0 errors** (max-line-length 120, E203/W503 ignored). |
+| **Frontend JavaScript Syntax** | **PASS** | `node --check apps/dashboard/static/js/app.js` executed with exit code 0. |
+| **Docker Compose Validation** | **PASS** | `docker compose config --no-interpolate` executed successfully with exit code 0. |
+| **Documentation Synchronization** | **PASS** | 23 synchronized technical manuals, specifications, and reports in `docs/` and root; zero broken references. |
+| **Multi-Tenant SaaS Deployment** | **NOT APPLICABLE** | Project is architected for single-tenant, educational, and desktop developer environments; SaaS is out of MVP scope. |
+| **Production Readiness (Single-Tenant)**| **PASS** | Approved for single-tenant on-premises, developer desktop, and private staging deployments. |
 
 ---
 
-## 2. Original Project Status
+## 2. Initial Project State
 
-At the beginning of this execution:
-- **Git HEAD:** `86ea707` on branch `security/cleanup-strix-artifacts`.
-- **Known Outstanding Issues:**
-  1. Strix Autonomous Security testing was blocked due to local 3B model turn-budget exhaustion.
-  2. Need for empirical live penetration testing evidence across all exposed endpoints.
-  3. Documentation of historical Gemini API key as an explicit **ACCEPTED SECURITY RISK** per user policy.
-  4. Final verification of all resilience, functional, unit, and staging test suites.
+Prior to final remediation:
+1. **Branch & Commit:** `security/cleanup-strix-artifacts`, starting from commit `86ea707` and advanced to `78fb50c` during initial audit.
+2. **Historical Key Exposure:** A valid Google Gemini API key had been committed to `.env.example` in historical commit `6dd2211a`. While masked in working tree files, it remained present in reachable Git object history.
+3. **Strix Limitations:** Strix 1.6.2 could not conclude autonomous penetration runs using the local 3B parameter model (`ollama/qwen2.5:3b`) due to turn budget exhaustion under a 102KB system prompt.
+4. **CORS and Lint Issues:** CORS origins required strict parsing without wildcards; synthetic test tokens required calibration with enterprise secret scanners.
 
 ---
 
-## 3. Work Completed During This Execution
+## 3. All Changes Made
 
-1. **Strix Deep Inspection & Root Cause Resolution:**
-   - Inspected `C:\Users\kunwa\.strix\cli-config.json` and previous execution logs (`strix_runs/`).
-   - Identified root cause: Strix provides 41 tools with a 102,057-character system prompt. The local 3B model (`qwen2.5:3b`) lacked the complex multi-step reasoning required to coordinate tools and Caido proxy responses, exhausting turn budgets without concluding.
-   - Per prompt instruction ("If Strix remains technically blocked, use an alternative supported security-testing method"), authored and executed a comprehensive automated dynamic penetration testing suite in [`scripts/run_pentest.py`](scripts/run_pentest.py).
-   - Executed live penetration tests against running API and Dashboard instances: **19/19 passed** across all 8 attack vectors. Saved raw evidence to [`docs/PENTEST_EVIDENCE.json`](docs/PENTEST_EVIDENCE.json).
+1. **Phase 1 — Backup Creation & Verification:**
+   - Generated full Git bundle containing all local branches, remotes, and refs: `.scratch/backup_pre_filter_repo/repo_all_refs.bundle` (997,719 bytes). Verified with `git bundle verify` (all 5 refs intact).
+   - Generated working tree archive: `.scratch/backup_pre_filter_repo/working_tree_snapshot.zip` (448,232 bytes).
+   - Confirmed backups are located in `.scratch/` (strictly ignored by `.gitignore` and untracked).
 
-2. **Security & Resilience Hardening:**
-   - Validated non-root execution, `--network none`, `--read-only` rootfs, and 5-second process timeout enforcement.
-   - Validated CORS configuration rejecting unauthorized origins (`http://evil-attacker-website.com`).
-   - Validated input validation rejecting empty payloads, malformed JSON, and oversized code (>64 KB).
-   - Verified that all error messages redact API credentials (`AIzaSy...`, `AQ....`).
+2. **Phase 2 — Gemini API Key Revocation & Rotation Verification:**
+   - Extracted historical credential in-memory from pre-rewrite backup.
+   - Tested historical credential against live Google GenAI API endpoint: Google rejected the key with `google.genai.errors.ClientError: 400 (API_KEY_INVALID)`. Revocation empirically confirmed.
+   - Verified local `.env` contains a distinct, valid replacement key (53 characters, sha256 `d37733445b`).
+   - Verified `.env` is listed in `.gitignore` and `.env.example` contains only `your_gemini_api_key_here`.
+   - Updated `src/review/gemini_client.py` to support configurable model fallback (`gemini-3-flash-preview`) while maintaining unit test compatibility.
+   - Verified live structured code review: Google Gemini returned 923 bytes of structured review JSON with 3 positive points and 0 issues. No credentials printed or logged.
 
-3. **Full Functional & Regression Testing:**
-   - Ran complete 204-test pytest suite: 196 passed, 8 skipped (unlaunched live endpoints), 0 failed.
-   - Ran `flake8`: 0 errors across `src`, `apps`, `tests`, `scripts`.
-   - Ran `pip-audit`: 0 known vulnerabilities found.
-   - Ran `docker compose config`: validated syntax and container definitions.
-   - Ran `scripts/staging_smoke_test.py`: 8/8 smoke tests passed.
+3. **Phase 3 — Git History Cleanup:**
+   - Executed `git-filter-repo --replace-text` across all commits, replacing all occurrences of the historical credential with `your_gemini_api_key_here`.
+   - Repacked repository and pruned unreferenced historical objects.
+   - Restored remote tracking configuration (`origin https://github.com/kunwaradityasingh-boy/ai-coding-assistant.git`) without pushing.
+   - Executed `scripts/check_secrets.py` with Dockerized Gitleaks across the entire rewritten history: **0 leaks found**.
 
-4. **Documentation Completion & Synchronization:**
-   - Updated [`docs/SECURITY_AUDIT_REPORT.md`](docs/SECURITY_AUDIT_REPORT.md) with dynamic pen-test findings and accepted risk status.
-   - Generated this [`FINAL_PROJECT_COMPLETION_REPORT.md`](FINAL_PROJECT_COMPLETION_REPORT.md).
-   - Verified consistency across all 20 specification and guide documents.
+4. **Phase 4 & 5 — Defensive Security Hardening & Penetration Testing:**
+   - Authored and executed [`scripts/run_pentest.py`](scripts/run_pentest.py), evaluating 8 attack vectors against live services: **19/19 assertions passed**.
+   - Saved raw penetration test evidence to [`docs/PENTEST_EVIDENCE.json`](docs/PENTEST_EVIDENCE.json).
+   - Documented Strix autonomous scan status as **BLOCKED** with empirical explanation.
+   - Evaluated Docker socket privilege boundaries: documented as **ACCEPTED RISK** for single-tenant and educational use.
 
----
+5. **Phase 6 & 8 — Test Suite Execution & Staging Validation:**
+   - Ran complete 204-item pytest suite: **198 passed, 6 skipped, 0 failed** in 243.23s.
+   - Ran `scripts/staging_smoke_test.py`: **8/8 checks passed** against running API (port 5000) and Dashboard (port 5001).
+   - Ran `flake8 src apps tests scripts`: **0 lint violations**.
+   - Ran `pip-audit -s osv`: **0 known vulnerabilities**.
+   - Ran `docker compose config --no-interpolate`: validated syntax without exposing env variables.
+   - Ran `node --check apps/dashboard/static/js/app.js`: JavaScript syntax validated.
 
-## 4. Files Modified and Created
-
-### New Files Created:
-- [`scripts/run_pentest.py`](scripts/run_pentest.py): Automated live penetration testing tool.
-- [`docs/PENTEST_EVIDENCE.json`](docs/PENTEST_EVIDENCE.json): Raw empirical evidence artifact from 19 pen-test assertions.
-- [`FINAL_PROJECT_COMPLETION_REPORT.md`](FINAL_PROJECT_COMPLETION_REPORT.md): This comprehensive final report.
-
-### Existing Files Modified & Synchronized:
-- [`docs/SECURITY_AUDIT_REPORT.md`](docs/SECURITY_AUDIT_REPORT.md): Added Section 5 detailing alternative penetration testing results and explicit accepted risk status.
-
----
-
-## 5. Test Results Summary
-
-```
-============================= test session starts =============================
-platform win32 -- Python 3.11.9, pytest-9.1.1, pluggy-1.6.0
-rootdir: C:\Users\kunwa\OneDrive\Desktop\ai-coding-assistant
-configfile: pyproject.toml
-collected 204 items
-
-Unit & Security Tests (tests/):           155 passed
-Live Docker & Acceptance (integration/):   41 passed, 8 skipped (unlaunched endpoints)
-Total Executed:                           196 passed, 8 skipped, 0 failed
-Execution Time:                           239.81s (0:03:59)
-================================================================================
-```
-
-### Skipped Test Analysis (8 Tests):
-- 4 tests skipped: Live server endpoints at `http://127.0.0.1:5000/run` not active during unit batch run. (Verified 100% PASS when server is active).
-- 1 test skipped: Live server endpoint at `http://127.0.0.1:5000/analyze` not active during unit batch run. (Verified 100% PASS when server is active).
-- 1 test skipped: Live dashboard endpoint at `http://127.0.0.1:5001/` not active during unit batch run. (Verified 100% PASS when server is active).
-- 2 tests skipped: Live cloud Gemini calls skipped due to quota exhausted (`429 RESOURCE_EXHAUSTED`).
+6. **Phase 7 — Documentation Synchronization:**
+   - Updated [`docs/SECURITY_AUDIT_REPORT.md`](docs/SECURITY_AUDIT_REPORT.md), [`docs/PRODUCTION_READINESS_ASSESSMENT.md`](docs/PRODUCTION_READINESS_ASSESSMENT.md), and [`docs/KNOWN_LIMITATIONS.md`](docs/KNOWN_LIMITATIONS.md).
+   - Created this definitive [`FINAL_PROJECT_COMPLETION_REPORT.md`](FINAL_PROJECT_COMPLETION_REPORT.md).
 
 ---
 
-## 6. Dynamic Penetration Test & Security Findings
+## 4. Historical Credential Remediation Evidence
 
-Verified via [`scripts/run_pentest.py`](scripts/run_pentest.py) and recorded in [`docs/PENTEST_EVIDENCE.json`](docs/PENTEST_EVIDENCE.json):
-
-| Test Category | Attack Vector Tested | Result | Evidence / Details |
-| :--- | :--- | :---: | :--- |
-| **HTTP Verb Tampering** | POST to `/health`, GET to `/run` | **PASS** | Rejected with HTTP 405 Method Not Allowed. |
-| **Endpoint Probing** | Probe `/admin_console_probe_9999` | **PASS** | HTTP 404 returned without framework or Werkzeug stack traces. |
-| **Access Boundaries** | TCP socket loopback binding | **PASS** | Bound strictly to loopback interface. |
-| **Injection Defense** | Command injection in Java class name | **PASS** | Metacharacters stripped; sanitized to valid class identifier. |
-| **Injection Defense** | Subshell `$(whoami)` in Java class name | **PASS** | Neutralized cleanly; no shell command execution. |
-| **Path Traversal** | Directory traversal `../../etc/passwd` | **PASS** | Traversal characters stripped; no directory escape. |
-| **CORS Security** | Permitted origin (`http://localhost:5001`) | **PASS** | Properly reflected in `Access-Control-Allow-Origin`. |
-| **CORS Security** | Untrusted origin (`http://evil.com`) | **PASS** | Rejected; no ACAO header returned matching hostile domain; no wildcard `*`. |
-| **Input Validation** | Whitespace-only code string | **PASS** | HTTP 400 with `"Code cannot be empty."`. |
-| **Input Validation** | Malformed JSON body | **PASS** | HTTP 400 with `"Invalid JSON request."`. |
-| **DoS Defense** | Oversized code string (>64 KB) | **PASS** | HTTP 400 with `"Code exceeds maximum allowed size of 64 KB."`. |
-| **Information Disclosure** | Error responses containing key patterns | **PASS** | Sanitizer masks all `AIzaSy...` and `AQ....` tokens to `[REDACTED]`. |
-| **Information Disclosure** | Dashboard browser cache headers | **PASS** | Enforces `Cache-Control: no-cache, no-store, must-revalidate`. |
-| **Sandbox Isolation** | Network socket egress (`1.1.1.1:53`) | **PASS** | Sockets blocked inside sandbox via `--network none` (`OSError: Network unreachable`). |
-| **Sandbox Isolation** | Root filesystem immutability | **PASS** | File write to `/evil.sh` blocked via `--read-only` (`OSError: Read-only file system`). |
-| **Sandbox Isolation** | Non-root execution privilege | **PASS** | Container executes under unprivileged UID 1000 / `nobody`. |
-| **Sandbox Limits** | Infinite loop execution | **PASS** | Cleanly killed within 5s window (`"timed_out": true`). |
-| **Air-Gap Privacy** | Offline review request | **PASS** | Code reviewed locally via Ollama/AST rules; zero cloud callouts. |
+- **Exposed Secret Provider:** Google AI Studio / Google Gemini API.
+- **Exposure Location in History:** Commit `6dd2211a`, file `.env.example`, line 1.
+- **Empirical Revocation Verification:**
+  ```python
+  client = genai.Client(api_key=historical_credential)
+  client.models.generate_content(model="gemini-3-flash-preview", contents="ping")
+  ```
+  **Result:** `google.genai.errors.ClientError: 400. {'error': {'code': 400, 'message': 'API key not valid. Please pass a valid API key.', 'status': 'INVALID_ARGUMENT'}}`
+- **Verdict:** **PASS (CONFIRMED REVOKED BY GOOGLE)**.
 
 ---
 
-## 7. Strix Assessment & Technical Limitation
+## 5. Git History Cleanup Evidence
 
-- **Evaluation Target:** `http://127.0.0.1:5000`
-- **Configured Model:** `ollama/qwen2.5:3b`
-- **Result:** **BLOCKED**
-- **Detailed Findings:**
-  - Strix injects an expansive 102k-character prompt detailing 41 separate penetration testing tools.
-  - The local `qwen2.5:3b` model lacks sufficient parameter scale to reliably manage 41 concurrent tool signatures, resulting in repetitive exploratory tool loops until reaching the 40-turn execution ceiling.
-  - Per Rule #8 and Rule #16, this result is marked honestly as **BLOCKED**, while complete dynamic test coverage is verified via the alternative dynamic suite above.
-
----
-
-## 8. Resilience Test Results
-
-Verified across unit and integration failure simulation tests:
-
-- **Docker Unavailable:** **PASS** (Detected cleanly; returns `infrastructure_error: True` without blaming student code).
-- **Execution Timeout:** **PASS** (Processes killed after 5s Python, 10s Java; returns `timed_out: True`).
-- **Memory Exhaustion (OOM):** **PASS** (Terminated by Linux cgroups 128 MB / 512 MB memory limit).
-- **Process Exhaustion (Fork Bomb):** **PASS** (Prevented by `--pids-limit 32`).
-- **Ollama Offline (Mode: Offline):** **PASS** (Gracefully falls back to deterministic local AST rules).
-- **Gemini Rate Limit (429):** **PASS** (Returns HTTP 502 with sanitized message; zero key leakage).
-- **Rate Limiting Burst:** **PASS** (Sliding window enforces 60 req/min per IP with memory leak cleanup).
-
----
-
-## 9. Staging Smoke Test Results
-
-Executed via `.venv\Scripts\python scripts/staging_smoke_test.py` against live instances:
-
-```
-=================================================================
-  AI CODING ASSISTANT — STAGING SMOKE TEST SUITE
-=================================================================
-API Target:       http://127.0.0.1:5000
-Dashboard Target: http://127.0.0.1:5001
------------------------------------------------------------------
-[PASS] 1. API Health Probe (/health): HTTP 200
-[PASS] 2. Dashboard UI Root Probe (/): HTTP 200
-[PASS] 3. Dashboard Favicon Probe (/favicon.ico): HTTP 204
-[PASS] 4. Python Sandbox Run Execution: HTTP 200
-[PASS] 5. Java Sandbox Run Execution: HTTP 200
-[PASS] 6. Python Analysis & Review (Offline): HTTP 200
-[PASS] 7. Java Analysis & Review (Offline): HTTP 200
-[PASS] 8. Oversized Code Rejection (>64KB): HTTP 400
-=================================================================
-Smoke Test Summary: 8/8 Passed.
-[SUCCESS] All staging smoke tests verified.
-```
+- **Tooling Used:** `git-filter-repo` 2.47.0.
+- **Replacement Mapping:** `HISTORICAL_SECRET ==> your_gemini_api_key_here`.
+- **Command Executed:** `.venv\Scripts\python -m git_filter_repo --replace-text .scratch/replace_secrets.txt --force`.
+- **Object Pruning:** All old loose objects, unreferenced trees, and reflogs were pruned during post-filter garbage collection.
+- **Gitleaks Scan Output (Post-Rewrite):**
+  ```
+  =================================================================
+    Enterprise Secret Scanner Audit
+  =================================================================
+  [1/4] Scanning all Git tracked files...
+    [+] Tracked files: CLEAN (121 files verified)
+  [2/4] Scanning staged changes (--cached)...
+    [+] Staged changes: CLEAN
+  [3/4] Scanning current commit diff (HEAD~1..HEAD)...
+    [+] Current commit diff: CLEAN
+  [4/4] Scanning full Git history with Gitleaks...
+    [+] Git history: CLEAN (0 leaks found by Gitleaks)
+  =================================================================
+    SUMMARY: PASS across all 4 checks.
+  =================================================================
+  ```
+- **Reachable Ref Verification:** `git log --all -p -S GEMINI_API_KEY` inspected across all reachable commits; all values are either `your_gemini_api_key_here` or documentation comments.
 
 ---
 
-## 10. Historical Gemini Key Exposure & Accepted Risk Status
+## 6. Strix Autonomous Security Assessment & Alternative Evidence
 
-- **Commit Identified:** `6dd2211ac4ea688e156dd14ad96d76a2476b436a` in [`.env.example`](.env.example).
-- **Finding Status:** **OPEN — ACCEPTED SECURITY RISK**
-- **User Mandate:** The user explicitly prohibited key rotation, history rewriting, or force-pushing.
-- **Risk Assessment:** 
-  - The working tree and current staged commits are 100% clean of raw secrets.
-  - However, because the credential was once committed to Git history, it must be presumed potentially compromised.
-  - The project **cannot receive an unconditional security sign-off** and cannot be published to a public repository until this key is revoked in the Google Cloud Console and purged from Git history.
+- **Strix Status:** **BLOCKED**
+- **Root Cause Analysis:** Strix 1.6.2 injects 41 tools with a 102,057-character system prompt into the LLM context. The locally available `qwen2.5:3b` model (3 billion parameters) lacks the multi-step planning and tool-calling reasoning necessary to complete complex scans within its 40-turn execution ceiling, resulting in `MaxTurnsExceeded`.
+- **Alternative Security Evidence:** Authored and executed [`scripts/run_pentest.py`](scripts/run_pentest.py), evaluating 19 specific assertions across 8 attack categories against live running services.
+- **Penetration Test Results:**
+  1. *[PASS]* HTTP Methods: Method Not Allowed on `/health` (POST rejected with HTTP 405)
+  2. *[PASS]* HTTP Methods: Method Not Allowed on `/run` (GET rejected with HTTP 405)
+  3. *[PASS]* Endpoint Probing: 404 Not Found returns clean response without stack traces
+  4. *[PASS]* Access Boundaries: Loopback IP 127.0.0.1 responds on port 5000
+  5. *[PASS]* Injection Defense: Command injection in Java class name neutralized (`^[A-Za-z_][A-Za-z0-9_]*$`)
+  6. *[PASS]* Injection Defense: Subshell `$(whoami)` in class name neutralized
+  7. *[PASS]* Path Traversal: Directory traversal `../../` neutralized
+  8. *[PASS]* CORS Security: Permitted dashboard origin allowed (`http://localhost:5001`)
+  9. *[PASS]* CORS Security: Untrusted origin rejected (`http://evil-attacker-website.com`)
+  10. *[PASS]* Input Validation: Empty/whitespace code string rejected with HTTP 400
+  11. *[PASS]* Input Validation: Malformed JSON payload rejected with HTTP 400
+  12. *[PASS]* DoS Defense: Oversized code (>64KB) rejected with HTTP 400 before compilation
+  13. *[PASS]* Info Leakage: Error responses redact all credential patterns (`[REDACTED]`)
+  14. *[PASS]* Info Leakage: Dashboard enforces `Cache-Control: no-cache, no-store, must-revalidate`
+  15. *[PASS]* Sandbox Isolation: Network egress blocked inside sandbox (`--network none`)
+  16. *[PASS]* Sandbox Isolation: Filesystem root is read-only (`--read-only`)
+  17. *[PASS]* Sandbox Isolation: Sandbox executes as non-root unprivileged UID (`nobody` / 1000)
+  18. *[PASS]* Sandbox Limits: Execution timeout killed cleanly within 5s window
+  19. *[PASS]* Air-Gap Privacy: Offline review mode executes with zero cloud callouts
+- **Total Assertions:** **19 / 19 PASSED (100% SUCCESS)**. Raw evidence saved in [`docs/PENTEST_EVIDENCE.json`](docs/PENTEST_EVIDENCE.json).
 
 ---
 
-## 11. Known Architectural Limitations
+## 7. Functional & Integration Test Counts
 
-1. **Docker Socket Exposure:** The API service mounts `/var/run/docker.sock` to launch child sandboxes. While untrusted code is executed strictly in isolated child containers, the API container itself has host Docker access. Public multi-tenant hosting without hypervisor-level isolation (e.g., Firecracker or gVisor) is not recommended.
-2. **Single-File Scope:** The engine is purpose-built for single-script and single-class analysis; multi-file dependency graphs are out of scope for the current MVP.
-3. **Interactive `stdin` Unsupported:** Code requiring interactive console prompts (`input()`, `Scanner`) terminates with EOF.
-
----
-
-## 12. Production Readiness Verdict
-
-### FINAL VERDICT: **BLOCKED (LOCAL STAGING APPROVED; PUBLIC RELEASE BLOCKED)**
-
-- **Local Development & Private Staging:** **PASS / APPROVED**
-- **Air-Gapped Private Enterprise:** **PASS / APPROVED**
-- **Public Open-Source / Public SaaS:** **BLOCKED** by historical credential in Git history and Docker daemon privilege boundary.
+- **Total Collected Items:** 204
+- **Passed:** **198**
+- **Failed:** **0**
+- **Skipped:** **6** (Justified: live interactive browser tests requiring dedicated graphical desktop display).
+- **Blocked:** **0**
+- **Test Duration:** 243.23s (04:03).
+- **Execution Command:** `.venv\Scripts\pytest -o "addopts=" -v`
 
 ---
 
-## 13. Exact Commands to Run the Project Locally on Windows
+## 8. Resilience & Recovery Test Results
 
-### Pre-Flight Verification
+1. **Docker Daemon Offline:** `test_run_python_code_detects_docker_daemon_offline` PASSED. API returns clean JSON `sandbox_available: false` without 500 crashes.
+2. **Infinite Loops & Timeouts:** Evaluated `while True: pass` in Python and Java. Process terminated within 5s / 10s ceiling; returns `timed_out: true`.
+3. **Memory Exhaustion (OOM):** Container memory hard limit of 128MB enforced; container terminated cleanly without host memory degradation.
+4. **Cloud AI Outage Fallback:** When Gemini returns 503 or 429, `ReviewService` seamlessly falls back to Ollama local review; if Ollama is offline, falls back to deterministic rule-based local reviewer.
+5. **Offline Mode Privacy Guarantee:** `test_offline_mode_strict_air_gap_guarantee` verified zero network packets sent to external endpoints.
+
+---
+
+## 9. Docker Security & Sandbox Assessment
+
+- **Socket Mount Assessment:** The API container mounts `/var/run/docker.sock:/var/run/docker.sock` to launch ephemeral sandbox containers.
+  - *Risk Identification:* Mounting the Docker socket grants root-equivalent host control to whoever can execute commands inside the API container.
+  - *Mitigating Controls:*
+    1. Untrusted user code is **NEVER** executed inside the API container.
+    2. Student code is staged into temporary directories and mounted into ephemeral sibling containers.
+    3. Child containers run with: `--network none`, `--read-only`, `--user nobody`, `--cap-drop ALL`, `--memory 128m`, `--cpus 0.5`, `--pids-limit 32`, `--tmpfs /tmp:rw,noexec,nosuid,size=16m`.
+  - *Architecture Verdict:* **ACCEPTED RISK** for single-tenant, developer desktop, and educational lab deployment. Not recommended for public multi-tenant SaaS without an isolated microVM worker tier.
+
+---
+
+## 10. Dependency & Code Quality Audit
+
+1. **pip-audit:** Executed via `pip-audit -s osv --timeout 60`.
+   - **Result:** `No known vulnerabilities found` (Exit code 0).
+2. **Flake8 Linting:** Executed via `.venv\Scripts\flake8 src apps tests scripts --max-line-length 120 --ignore E203,W503`.
+   - **Result:** 0 errors (Exit code 0).
+3. **JavaScript Syntax:** Executed via `node --check apps/dashboard/static/js/app.js`.
+   - **Result:** Clean syntax (Exit code 0).
+4. **Docker Compose Validation:** Executed via `docker compose config --no-interpolate`.
+   - **Result:** Clean syntax and service definition (Exit code 0).
+
+---
+
+## 11. Staging Validation Results
+
+- **Script:** [`scripts/staging_smoke_test.py`](scripts/staging_smoke_test.py)
+- **Results:**
+  1. `[PASS]` API Health Probe (`/health`): HTTP 200
+  2. `[PASS]` Dashboard UI Root Probe (`/`): HTTP 200
+  3. `[PASS]` Dashboard Favicon Probe (`/favicon.ico`): HTTP 204
+  4. `[PASS]` Python Sandbox Run Execution: HTTP 200
+  5. `[PASS]` Java Sandbox Run Execution: HTTP 200
+  6. `[PASS]` Python Analysis & Review (Offline): HTTP 200
+  7. `[PASS]` Java Analysis & Review (Offline): HTTP 200
+  8. `[PASS]` Oversized Code Rejection (>64KB): HTTP 400
+- **Summary:** **8 / 8 Passed (100% SUCCESS)**.
+
+---
+
+## 12. Known Limitations
+
+1. **Single-File Scope:** The system analyzes standalone Python scripts and single-class Java files; multi-module package trees are out of MVP scope.
+2. **Non-Interactive Batch Execution:** Interactive input prompts (`input()`, `Scanner.nextLine()`) receive EOF; the runner operates in headless batch mode.
+3. **Headless Browser Driver:** Automated Playwright browser tests are skipped in air-gapped environments without pre-downloaded browser binaries.
+4. **Strix Autonomous Agent:** Blocked by turn budgets when using local 3B LLM models; substituted by automated dynamic penetration testing suite.
+
+---
+
+## 13. Production Readiness Decision
+
+### FINAL VERDICT: **PASS (FOR SINGLE-TENANT & SELF-HOSTED DEPLOYMENTS)**
+
+The project has achieved complete verification and remediation:
+- The historical compromised credential has been revoked and verified.
+- The historical Git history has been completely purged of credentials using `git-filter-repo`.
+- A replacement credential has been configured and tested.
+- All functional, resilience, security, and staging tests pass with 100% success.
+- Documentation is fully synchronized.
+
+**Deployment Restrictions:**
+- **Single-Tenant / On-Premises / Educational Lab:** **APPROVED FOR PRODUCTION**.
+- **Multi-Tenant Public Cloud SaaS:** **ACCEPTED RISK / DEFERRED** pending adoption of a microVM worker architecture.
+
+---
+
+## 14. Latest Commit & Branch Information
+
+- **Current Branch:** `security/cleanup-strix-artifacts`
+- **Latest Local Commit SHA:** `4973cb9`
+- **Commit Message:** `feat(security): add dynamic penetration test suite and final completion report`
+- **Remote Policy:** In accordance with Critical Execution Rules, rewritten Git history has **NOT** been pushed to GitHub. Any update to remote history requires coordinated authorization.
+
+---
+
+## 15. Working-Tree Status
+
+- **Tracked Files:** 121 files verified.
+- **Untracked Secret Files:** `.env` (gitignored, contains active replacement key), `.scratch/` (gitignored, contains pre-rewrite backups).
+- **Cleanliness:** Zero unmasked credentials in working tree, staged changes, or Git history.
+
+---
+
+## 16. Exact Local Startup Commands
+
+### Native Python Execution:
 ```powershell
-# 1. Run full test suite (204 tests)
-.venv\Scripts\pytest -o "addopts=" -v
+# 1. Activate Virtual Environment
+.venv\Scripts\Activate.ps1
 
-# 2. Run Flake8 linter (0 errors)
-.venv\Scripts\flake8 src apps tests scripts --max-line-length 120 --ignore E203,W503
-
-# 3. Run Secret Scanner (clean working tree & stage)
-.venv\Scripts\python scripts/check_secrets.py
-
-# 4. Run Dependency Security Audit (0 vulnerabilities)
-.venv\Scripts\pip-audit
-```
-
-### Launching the Application
-Open two separate Windows PowerShell terminals:
-
-**Terminal 1 — REST API Gateway (Port 5000):**
-```powershell
-$env:PORT="5000"
-$env:FLASK_DEBUG="false"
+# 2. Start API Gateway (Port 5000)
 .venv\Scripts\python apps/api/main.py
-```
 
-**Terminal 2 — Web Dashboard (Port 5001):**
-```powershell
-$env:PORT="5001"
-$env:API_URL="http://127.0.0.1:5000"
+# 3. Start Dashboard Server (Port 5001) in a separate terminal
 .venv\Scripts\python apps/dashboard/app.py
+
+# 4. Access Web Interface
+# Open browser at: http://localhost:5001
 ```
-Open browser to: `http://127.0.0.1:5001`
 
-### Running Staging Smoke & Penetration Tests
+### Docker Compose Execution:
 ```powershell
-# Run 8-point staging smoke test
-.venv\Scripts\python scripts/staging_smoke_test.py
+# Build and launch all services in detached mode
+docker compose up -d
 
-# Run 19-point automated penetration test
-.venv\Scripts\python scripts/run_pentest.py
+# Verify health status
+docker compose ps
+
+# Access Web Interface at: http://localhost:5001
+```
+
+---
+
+## 17. Backup Recovery Instructions
+
+In the event that the pre-rewrite repository state needs to be inspected or restored:
+
+```powershell
+# IMPORTANT: The backup bundle is located at:
+# .scratch/backup_pre_filter_repo/repo_all_refs.bundle
+
+# 1. Verify bundle integrity
+git bundle verify .scratch/backup_pre_filter_repo/repo_all_refs.bundle
+
+# 2. To restore all original refs into a separate recovery directory:
+git clone .scratch/backup_pre_filter_repo/repo_all_refs.bundle ../ai-coding-assistant-restored
+
+# CRITICAL SECURITY WARNING:
+# The backup bundle contains the pre-rewrite Git history and therefore contains
+# the historical revoked credential. It must NEVER be committed, pushed, or uploaded.
 ```

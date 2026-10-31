@@ -1,3 +1,5 @@
+import os
+
 from google import genai
 from google.genai import errors
 
@@ -9,16 +11,18 @@ GEMINI_MODEL = "gemini-3.6-flash"
 
 class GeminiClient:
 
-    def __init__(self):
+    def __init__(self, model: str | None = None):
         if not GEMINI_API_KEY:
             raise ValueError("GEMINI_API_KEY is not configured.")
 
+        self.model = model or os.getenv("GEMINI_MODEL", "gemini-3-flash-preview")
         self.client = genai.Client(api_key=GEMINI_API_KEY)
 
     def generate(self, prompt: str) -> str:
         try:
+            model_name = getattr(self, "model", GEMINI_MODEL)
             response = self.client.models.generate_content(
-                model=GEMINI_MODEL,
+                model=model_name,
                 contents=prompt,
             )
             return response.text
@@ -38,8 +42,9 @@ class GeminiClient:
 
     def generate_structured(self, prompt: str, response_schema) -> str:
         try:
+            model_name = getattr(self, "model", GEMINI_MODEL)
             response = self.client.models.generate_content(
-                model=GEMINI_MODEL,
+                model=model_name,
                 contents=prompt,
                 config={
                     "response_mime_type": "application/json",

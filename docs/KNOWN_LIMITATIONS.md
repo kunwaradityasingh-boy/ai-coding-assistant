@@ -8,10 +8,14 @@
 
 ## 1. Security & Operational Limitations
 
-### 1. Historical Git Credential Exposure (OPEN HIGH RISK)
-- **Description:** A valid Gemini API key was committed to `.env.example` in commit `6dd2211ac4ea688e156dd14ad96d76a2476b436a`.
-- **Constraint:** Per explicit user instructions, Git history rewriting and credential rotation were not performed.
-- **Limitation:** The repository cannot be open-sourced or pushed to a public remote repository until Git history is rewritten using `git-filter-repo` and the key is rotated in Google Cloud Console.
+### 1. Historical Git Credential Exposure (RESOLVED & REMEDIATED)
+- **Status:** **REMEDIATED & VERIFIED (PASS)**
+- **Resolution:**
+  - Revocation Evidence: The historical Gemini credential was directly tested against Google GenAI API endpoint and rejected with HTTP 400 (`API_KEY_INVALID`), confirming revocation.
+  - History Cleansing: Local Git history was rewritten using `git-filter-repo`. All past occurrences across all commits and refs were replaced with documentation placeholder `your_gemini_api_key_here`.
+  - Secret Scanner Verification: Gitleaks scanned all reachable commits, refs, tracked files, and staged changes: **0 leaks found**.
+  - Replacement: A fresh replacement credential was configured locally in `.env` (gitignored) and verified with live structured reviews.
+- **Operational Requirement:** The pre-rewrite backup is preserved locally in `.scratch/backup_pre_filter_repo/` (gitignored). It must NEVER be committed, pushed, or uploaded. Existing remote repositories will require a coordinated update before pushing rewritten history.
 
 ### 2. Multi-Tenant Docker Socket Privilege Boundary
 - **Description:** `apps/api/main.py` requires access to the host Docker daemon (`/var/run/docker.sock`) to spawn ephemeral sandbox containers.
