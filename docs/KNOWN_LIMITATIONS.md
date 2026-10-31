@@ -15,15 +15,15 @@
   - History Cleansing: Local Git history was rewritten using `git-filter-repo`. All past occurrences across all commits and refs were replaced with documentation placeholder `your_gemini_api_key_here`.
   - Secret Scanner Verification: Gitleaks scanned all reachable commits, refs, tracked files, and staged changes: **0 leaks found**.
   - Replacement: A fresh replacement credential was configured locally in `.env` (gitignored) and verified with live structured reviews.
-- **Operational Requirement:** The pre-rewrite backup is preserved locally in `.scratch/backup_pre_filter_repo/` (gitignored). It must NEVER be committed, pushed, or uploaded. Existing remote repositories will require a coordinated update before pushing rewritten history.
+- **Operational Requirement:** The pre-rewrite backup is preserved locally in `.scratch/backup_pre_filter_repo/` (gitignored). It must NEVER be committed, pushed, or uploaded. Remote `origin/main` was sanitized and synchronized via atomic `--force-with-lease`. GitHub's direct SHA commit URL returns HTTP 200 cached view until backend GC; a support ticket has been prepared.
 
 ### 2. Multi-Tenant Docker Socket Privilege Boundary
 - **Description:** `apps/api/main.py` requires access to the host Docker daemon (`/var/run/docker.sock`) to spawn ephemeral sandbox containers.
-- **Limitation:** Direct Docker daemon access grants root-equivalent control over the host engine. While student code is isolated inside unprivileged child containers, the API container itself is privileged. Therefore, public multi-tenant deployment without an intervening hypervisor boundary (such as AWS Firecracker microVMs or gVisor) is not recommended.
+- **Limitation:** Direct Docker daemon access grants root-equivalent control over the host engine. While student code is isolated inside unprivileged child containers, the API container itself is privileged. Therefore, public multi-tenant deployment without an intervening hypervisor boundary (such as AWS Firecracker microVMs or gVisor) is strictly prohibited. Deployment is restricted to single-user local and isolated educational lab environments.
 
-### 3. Local LLM Autonomous Scanning Limitations (Strix)
-- **Description:** The automated penetration scanner Strix was evaluated using the local `qwen2.5:3b` model.
-- **Limitation:** Compact 3B local models lack the reasoning and tool-calling reliability necessary to complete complex multi-step vulnerability scans within turn budgets. Strix is documented as **BLOCKED/INCOMPLETE** when running on 3B local models.
+### 3. Autonomous Penetration Scanning Limitations (Strix)
+- **Description:** The automated penetration scanner Strix was evaluated using local `qwen2.5:3b` and cloud `gemini-3-flash`.
+- **Limitation:** Compact 3B local models lack multi-turn agent reasoning across 41 tools and exceed the 40-turn limit. Upstream Google Gemini Free Tier daily requests quota is exhausted (`429 RESOURCE_EXHAUSTED`). Strix is documented as **BLOCKED**; deterministic 19-point penetration testing is used as the verified compensating control.
 
 ---
 

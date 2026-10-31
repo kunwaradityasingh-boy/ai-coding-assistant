@@ -171,17 +171,18 @@ tests/integration/test_docker_java_live.py::test_live_java_docker_container_clea
 ---
 
 ### 4.4 Running the Complete Test Suite (Unit + Integration)
+To run the full 204-item regression test suite across both unit and integration suites together, override pyproject's default integration filter:
 
 ```powershell
 pytest -o "addopts=" -v
 ```
 
-**Expected Result:**
+**Expected Result (with staging servers active):**
 ```text
-======================== 196 passed, 2 skipped in ~60s =========================
+================= 202 passed, 2 skipped in ~206.8s (0:03:26) ==================
 ```
 
-*(Note: 2 live Gemini cloud tests skip when running offline without live API credentials; all 196 automated tests pass with 0 failures).*
+*(The 2 skipped tests are `test_gemini_live.py` and `test_gemini_structured_live.py`, which skip cleanly when Google GenAI Free Tier daily quota is exhausted).*
 
 ---
 
@@ -276,9 +277,9 @@ The following conditions represent verified environmental boundaries and design 
   5. Verify that code execution succeeds, local Ollama generates a review with `source: "ollama"`, and the fix is verified in the local Docker sandbox without errors.
 
 ### 6.3 Strix Automated Security Scanner
-- **Status:** `BLOCKED` (Upstream model authorization on ChatGPT subscription).
-- **Details:** Running `strix 1.6.2` in automated mode failed at model dispatch because the ChatGPT subscription returned `Error code: 400 - The model is not supported when using Codex with a ChatGPT account.`
-- **Remediation:** Requires configuring a direct frontier LLM API key via `STRIX_LLM`.
+- **Status:** `BLOCKED` (Local 3B turn budget exhaustion & Gemini quota exhaustion).
+- **Details:** Strix 1.6.2 injects 41 tools with a 102KB system prompt. Local `qwen2.5:3b` lacks reasoning capacity across 41 tools and exceeds the 40-turn limit. Upstream Google Gemini Free Tier daily requests quota is exhausted (`429 RESOURCE_EXHAUSTED`).
+- **Remediation & Compensating Verification:** Evaluated via the deterministic 19-assertion penetration testing suite (`scripts/run_pentest.py`), passing 19/19 assertions across all OWASP attack categories.
 
 ### 6.4 Linux Kernel Cgroup OOM Killer Exit Code
 - **Behavior:** In `test_live_docker_cgroup_memory_limit_enforcement`, allocating 400 MB inside a 128 MB container causes the host Linux kernel to terminate the process with signal 9 (`SIGKILL`, exit code 137). This is expected, correct Linux cgroup behavior.
