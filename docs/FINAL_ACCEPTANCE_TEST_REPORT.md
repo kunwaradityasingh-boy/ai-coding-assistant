@@ -20,7 +20,7 @@ However, per security audit findings, **the repository is NOT fully security-cle
 ### Key Verification Metrics
 - **Running Services:** API (Port `5000`) and Dashboard (Port `5001`) freshly restarted and responding cleanly.
 - **Live Practical Tests:** 10/10 feature suites passed against the live HTTP runtime.
-- **Automated Test Suite:** **188 unique tests passed, 0 failures, 0 regressions.**
+- **Automated Test Suite:** **196 unique tests passed, 0 failures, 0 regressions.**
 - **Security & Sandboxing:** Network egress blocked (`--network none`), filesystem write-protected (`--read-only`), non-root UID execution (`1000:1000`), 64 KB code size limit active, rate limiter active with memory leak protection.
 - **Dependency Audit:** 28 virtualenv tooling CVEs resolved; `pip-audit` confirms 0 vulnerabilities.
 - **Historical Credential Exposure:** **OPEN (HIGH)** in commit `6dd2211`.
@@ -113,16 +113,17 @@ The complete automated test suite was executed:
 
 | Test Suite | Path | Tests | Result | Duration |
 | :--- | :--- | :---: | :---: | :--- |
-| **Core Unit & UI Suite** | `tests/test_*.py` (19 test files) | 144 | **PASS** | 36.51s |
+| **Core Unit, UI & Security Suite** | `tests/test_*.py` (20 test files) | 156 | **PASS** | 56.25s |
 | **Audit Integration Suite** | `tests/integration/test_audit_full.py` | 19 | **PASS** | 91.49s |
-| **Java Docker Live Sandbox** | `tests/integration/test_docker_java_live.py` | 9 | **PASS** | 16.20s |
-| **Python Docker Live Sandbox**| `tests/integration/test_docker_runner_live.py` | 7 | **PASS** | 12.97s |
-| **Phase 5 Offline Verification** | `tests/integration/test_live_audit_phase5.py` | 8 | **PASS** | 15.52s |
+| **Java Docker Live Sandbox** | `tests/integration/test_docker_java_live.py` | 7 | **PASS** | 16.20s |
+| **Python Docker Live Sandbox**| `tests/integration/test_docker_runner_live.py` | 9 | **PASS** | 15.80s |
+| **Phase 5 Offline Verification** | `tests/integration/test_live_audit_phase5.py` | 5 | **PASS** | 13.69s |
+| **Staging Smoke Test Suite** | `scripts/staging_smoke_test.py` | 8 | **PASS** | < 2s |
 | **JavaScript Static Check** | `apps/dashboard/static/js/app.js` | 1 | **PASS** | < 1s |
 
-**Total Unique Tests Executed:** **188 unique tests**  
-**Total Failures:** **0**  
-**Total Regressions:** **0**  
+**Total Unique Tests Executed:** **196 unique tests**
+**Total Failures:** **0**
+**Total Regressions:** **0**
 
 ---
 
@@ -153,7 +154,7 @@ The complete automated test suite was executed:
 
 ## 9. Final Sign-Off Recommendation
 
-With **188 passing automated tests**, zero outstanding functional defects, strict Docker sandboxing, proven offline review capability, and healthy running services on ports 5000 and 5001:
+With **196 passing automated tests**, zero outstanding functional defects, strict Docker sandboxing, proven offline review capability, and healthy running services on ports 5000 and 5001:
 
 - **Functional Readiness:** The local application functionality is verified and accepted.
 - **Security Posture:** **NOT PRODUCTION-READY.** The repository has an **OPEN HIGH-SEVERITY RISK** regarding the historical Gemini API key in commit `6dd2211`.

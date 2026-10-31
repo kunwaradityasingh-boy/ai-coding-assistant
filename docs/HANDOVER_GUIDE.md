@@ -204,7 +204,7 @@ curl http://127.0.0.1:11434/api/tags
 Run the test suite to verify system integrity:
 
 ```powershell
-# 1. Run standard unit test suite (148 tests, ~28s)
+# 1. Run unit & security resilience suite (156 tests, ~55s)
 pytest -v
 
 # 2. Run mode switcher & air-gap isolation tests (28 tests, ~4s)
@@ -213,11 +213,14 @@ pytest tests/test_review_service_modes.py tests/test_ollama.py -v
 # 3. Run live Docker integration tests (16 tests, ~25s)
 pytest tests/integration/test_docker_runner_live.py tests/integration/test_docker_java_live.py -v
 
-# 4. Run entire regression suite (all 188 automated tests)
+# 4. Run entire regression suite (all 196 automated tests)
 pytest -o "addopts=" -v
+
+# 5. Run live staging smoke test suite (validates live HTTP API & Dashboard)
+python scripts/staging_smoke_test.py --api-url http://127.0.0.1:5000 --dash-url http://127.0.0.1:5001
 ```
 
-All 188 tests must pass with exit code `0`.
+All automated tests must pass with exit code `0`.
 
 ---
 

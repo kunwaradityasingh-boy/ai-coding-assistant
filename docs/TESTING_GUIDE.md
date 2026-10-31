@@ -57,15 +57,16 @@ pip install -r requirements.txt
 
 ---
 
-## 3. Test Suite Inventory (188 Total Automated Tests)
+## 3. Test Suite Inventory (196 Total Automated Tests)
 
-The repository contains **188 passing automated tests** structured across unit, integration, and UI verification modules:
+The repository contains **196 passing automated tests** structured across unit, integration, and security verification modules:
 
-### 3.1 Unit Test Suite Inventory (`tests/` — 148 Tests)
+### 3.1 Unit & Security Test Suite Inventory (`tests/` — 156 Tests)
 
 | Test File | Count | Subsystem Tested | Key Assertions & Scenarios |
 | :--- | :---: | :--- | :--- |
-| `test_api.py` | 16 | API Gateway (`/run`, `/analyze`, `/health`) | Input validation (empty, oversized >64KB, invalid JSON), rate limiting (HTTP 429), CORS origin checks, dynamic runner dispatch, runner injection. |
+| `test_security_resilience.py` | 11 | Security & Resilience | 15-point security checklist, command injection prevention, path traversal rejection, key redaction, 64KB ceiling, rate limiting, air-gap zero egress guarantee. |
+| `test_api.py` | 20 | API Gateway (`/run`, `/analyze`, `/health`) | Input validation (empty, oversized >64KB, invalid JSON), rate limiting (HTTP 429 with IP pruning), CORS origin checks, dynamic runner dispatch, runner injection. |
 | `test_api_java.py` | 6 | Multi-Language API Routing | Java valid run, compilation failure, runtime exception, unsupported language rejection (HTTP 400), sandbox outage handling. |
 | `test_dashboard_ui.py` | 13 | UI Components & Offline Assets | Mode dropdown (`auto`, `online`, `offline`), language selector, zero CDN references in CSS/HTML, native font fallback stack, payload construction in JS. |
 | `test_review_service_modes.py` | 14 | Tri-Mode Review Orchestration | Auto mode hierarchy (Gemini &rarr; Ollama &rarr; Rules), Offline mode air-gap guarantee (Gemini never called), Ollama fallback to rules, Online mode error reporting (HTTP 502). |
@@ -175,8 +176,10 @@ pytest -o "addopts=" -v
 
 **Expected Result:**
 ```text
-======================== 188 passed in ~52.1s =========================
+======================== 196 passed, 2 skipped in ~60s =========================
 ```
+
+*(Note: 2 live Gemini cloud tests skip when running offline without live API credentials; all 196 automated tests pass with 0 failures).*
 
 ---
 

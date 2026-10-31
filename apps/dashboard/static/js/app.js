@@ -3,8 +3,10 @@
    Multi-Language IDE Controller (Python & Java)
 ========================================================== */
 
-const API_URL = "http://127.0.0.1:5000/analyze";
-const RUN_API_URL = "http://127.0.0.1:5000/run";
+const API_HOST = (typeof window !== "undefined" && window.location && window.location.hostname) ? window.location.hostname : "127.0.0.1";
+const API_BASE = (typeof window !== "undefined" && window.location && window.location.protocol ? window.location.protocol : "http:") + "//" + API_HOST + ":5000";
+const API_URL = `${API_BASE}/analyze`;
+const RUN_API_URL = `${API_BASE}/run`;
 
 // Curated Preset Code Snippets
 const SAMPLES = {
@@ -663,7 +665,7 @@ codeInput.addEventListener("keydown", function(e) {
 ========================================================== */
 async function checkHealth() {
   try {
-    const response = await fetch("http://127.0.0.1:5000/health");
+    const response = await fetch(`${API_BASE}/health`);
     if (!response.ok) throw new Error("Health check returned non-200");
     const data = await response.json();
     const isSandboxAvailable = data.docker_sandbox && data.docker_sandbox.available === true;

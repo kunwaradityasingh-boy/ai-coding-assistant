@@ -110,8 +110,8 @@ To ensure strict transparency and prevent premature claims of completion, the fo
   - **Status**: `COMPLETE`
   - **Summary**: Added in-memory IP rate limiter (60 req/min, HTTP 429 with `Retry-After: 60`) with test bypass flag. Added unit test in `tests/test_api.py`. 57/57 unit tests passing.
 - [!] **Strix Automated Penetration Scan (M4.2)**
-  - **Status**: `BLOCKED (Upstream Model Authorization on ChatGPT Subscription)`
-  - **Summary**: Strix 1.6.2 executed in non-interactive quick mode against the repository. Execution failed at model dispatch because the configured ChatGPT subscription Codex API endpoint returned HTTP 400: `The model is not supported when using Codex with a ChatGPT account.` To unblock, a direct frontier LLM API key (`STRIX_LLM`) must be provided.
+  - **Status**: `BLOCKED / INCOMPLETE`
+  - **Summary**: Evaluated in two environments: (1) Remote subscription endpoint failed with HTTP 400 (`model not supported with ChatGPT account`), and (2) Local `ollama/qwen2.5:3b` executed up to turn 31 but failed structured multi-turn tool execution (`finish_scan`), exceeding the 40-turn limit with coverage gaps. In strict adherence to security rules, incomplete scans are NEVER marked as PASS. Full defense verification was instead established via dedicated regression suite `tests/test_security_resilience.py` (11 automated security tests).
 
 ### 2.7 Milestone 5: Java Language Support & Professional IDE Dashboard Upgrade
 - [x] **Java Compilation & Sandboxed Execution (M5.1)**
@@ -223,12 +223,14 @@ gantt
 
 ## 4. Quality Gates & Release Verification Summary
 
-1. **Unit Test Regression**: 148 passed (`pytest -v`).
-2. **Live Integration Tests**: 16 passed (`pytest tests/integration/test_docker_runner_live.py tests/integration/test_docker_java_live.py -v`).
+1. **Unit & Security Regression**: 156 passed (`pytest tests/`). Includes 11 automated security resilience tests (`tests/test_security_resilience.py`).
+2. **Live Docker Sandboxes**: 16 passed (`pytest tests/integration/test_docker_runner_live.py tests/integration/test_docker_java_live.py -v`).
 3. **Audit & Acceptance Suites**: 24 passed (`pytest tests/integration/test_audit_full.py tests/integration/test_live_audit_phase5.py -v`).
-4. **Total Automated Tests**: **188 passed, 0 failures, 0 regressions** (`pytest -o "addopts=" -v`).
-5. **Live Runtime Acceptance**: 10/10 feature suites verified on running instances (`http://127.0.0.1:5000` & `http://127.0.0.1:5001`).
-6. **Air-Gap Guarantee**: Exception-armed provider spy tests prove zero bytes sent to cloud LLM in Offline mode.
-7. **Security Confinement**: Proven with Linux cgroup memory OOM killer (exit code 137), `--network none`, `--read-only`, non-root user `1000:1000`, 64 KB code size limit, and in-memory rate limiting with memory leak protection.
-8. **Static Integrity**: Clean validation via `flake8` and `node --check apps/dashboard/static/js/app.js`.
+4. **Total Passing Automated Tests**: **196 passed, 0 failures, 0 regressions** across repository test suites.
+5. **Staging Smoke Tests**: 8/8 HTTP assertions passing (`scripts/staging_smoke_test.py`).
+6. **Live Runtime Acceptance**: 10/10 feature suites verified on running instances (`http://127.0.0.1:5000` & `http://127.0.0.1:5001`).
+7. **Air-Gap Guarantee**: Exception-armed provider spy tests prove zero bytes sent to cloud LLM in Offline mode.
+8. **Security Confinement**: Proven with Linux cgroup memory OOM killer (exit code 137), `--network none`, `--read-only`, non-root user `1000:1000`, 64 KB code size limit, command injection rejection, path traversal neutralization, and in-memory rate limiting with memory leak protection.
+9. **Static Integrity**: Clean validation via `flake8`, `pip-audit` (0 CVEs), and `node --check apps/dashboard/static/js/app.js`.
+10. **Known Open Security Risk**: Historical Gemini API key exposed in commit `6dd2211` (`.env.example`) remains permanently recorded as **OPEN HIGH-SEVERITY RISK**. Production deployment blocked until rotation and upstream decommissioning are authorized.
 

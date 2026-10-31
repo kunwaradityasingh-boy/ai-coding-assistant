@@ -20,11 +20,12 @@ This report presents the complete forensic audit, defensive security evaluation,
   3. *Gemini Reviewer Markdown Fence Stripping (CONFIRMED & FIXED):* `src/review/gemini_reviewer.py` lacked markdown JSON fence stripping (` ```json ... ``` `), which occasionally caused JSON deserialization failures when the LLM enclosed JSON payloads in markdown formatting. Added `_clean_json_text()` matching `OllamaReviewer`.
   4. *Empty Placeholder Module (CONFIRMED & CLEANED):* Documented placeholder `src/security/__init__.py`.
   5. *Virtualenv Tooling Vulnerabilities (CONFIRMED & FIXED):* Resolved 28 known CVEs in virtualenv base tooling (`pip`, `setuptools`, `certifi`, `pyasn1`, `werkzeug`) via targeted dependency upgrades. `pip-audit` reports 0 vulnerabilities.
-- **Test Suite Verification: 188 Unique Automated Tests Passed, 0 Failures.**
-  - Core Unit & UI Suite: **145 tests passed** in 42.00s.
+- **Test Suite Verification: 196 Unique Automated Tests Passed, 0 Failures.**
+  - Core Unit, UI & Security Resilience Suite: **156 tests passed** in 56.25s. Includes 11 automated security tests (`tests/test_security_resilience.py`).
   - End-to-End Audit Integration Suite: **19 tests passed** in 91.49s.
   - Live Docker Java & Python Sandbox Suite: **16 tests passed** in 32.00s.
-  - Live Offline Phase 5 Suite: **8 tests passed** in 13.69s.
+  - Live Offline Phase 5 Suite: **5 tests passed** in 13.69s.
+  - Staging Smoke Test Suite: **8 checks passed** via `scripts/staging_smoke_test.py`.
   - Frontend JavaScript Syntax & Static Lint: **Clean (Exit code 0)**.
 - **Defensive Security & Secrets Verdict:**
   - **Working Tree & Current Staged Changes:** **CLEAN.** Zero unmasked secrets or local machine paths in tracked files.
@@ -264,16 +265,18 @@ The sandbox implementation in `src/runtime/python_runner.py` and `src/runtime/ja
 
 | Test Category | Suite / File | Unique Tests | Status | Execution Command |
 | :--- | :--- | :--- | :--- | :--- |
-| **Core Unit & UI Tests** | `tests/test_*.py` (19 test files) | 144 | **PASS** | `.venv\Scripts\python -m pytest tests/` |
+| **Core Unit & UI Tests** | `tests/test_*.py` (20 test files) | 156 | **PASS** | `.venv\Scripts\python -m pytest tests/` |
+| **Security & Resilience Suite** | `tests/test_security_resilience.py` | 11 | **PASS** | `.venv\Scripts\python -m pytest tests/test_security_resilience.py` |
 | **Full Audit End-to-End**| `tests/integration/test_audit_full.py` | 19 | **PASS** | `.venv\Scripts\python -m pytest tests/integration/test_audit_full.py` |
-| **Docker Java Live Sandbox** | `tests/integration/test_docker_java_live.py` | 9 | **PASS** | `.venv\Scripts\python -m pytest tests/integration/test_docker_java_live.py` |
-| **Docker Python Live Sandbox** | `tests/integration/test_docker_runner_live.py` | 7 | **PASS** | `.venv\Scripts\python -m pytest tests/integration/test_docker_runner_live.py` |
-| **Live Phase 5 Offline Verification** | `tests/integration/test_live_audit_phase5.py` | 8 | **PASS** | `.venv\Scripts\python -m pytest tests/integration/test_live_audit_phase5.py` |
+| **Docker Java Live Sandbox** | `tests/integration/test_docker_java_live.py` | 7 | **PASS** | `.venv\Scripts\python -m pytest tests/integration/test_docker_java_live.py` |
+| **Docker Python Live Sandbox** | `tests/integration/test_docker_runner_live.py` | 9 | **PASS** | `.venv\Scripts\python -m pytest tests/integration/test_docker_runner_live.py` |
+| **Live Phase 5 Offline Verification** | `tests/integration/test_live_audit_phase5.py` | 5 | **PASS** | `.venv\Scripts\python -m pytest tests/integration/test_live_audit_phase5.py` |
+| **Staging Smoke Test Script** | `scripts/staging_smoke_test.py` | 8 | **PASS** | `.venv\Scripts\python scripts/staging_smoke_test.py` |
 | **Frontend JavaScript Syntax** | `apps/dashboard/static/js/app.js` | 1 | **PASS** | `node --check apps/dashboard/static/js/app.js` |
 | **Browser UI Automation (Playwright)** | Playwright automated browser engine | — | **BLOCKED** | Downloading `playwright-1.57.0-win32_x64.zip` returned 404 in restricted network sandbox. Verified via static DOM audit & unit tests. |
 | **Live Gemini Cloud API Calls** | External Gemini servers | — | **NOT TESTED** | Live cloud calls were not executed to avoid accidental secret exposure, billing, or external dependencies during audit. Thoroughly mocked and validated in `test_gemini_client.py` and `test_gemini_reviewer.py`. |
 
-**Total Unique Automated Tests Passed:** **188 tests (0 failures).**
+**Total Unique Automated Tests Passed:** **196 tests (0 failures).**
 
 ---
 
@@ -408,7 +411,7 @@ All changes made are strictly targeted bug fixes, security hardening, and test a
 
 | Check / Domain | Result | Evidence / Notes |
 | :--- | :---: | :--- |
-| **Automated Test Suite** | **PASS (188/188)** | 145 unit/UI, 16 Docker live, 19 audit e2e, 8 live offline pass with 0 failures. |
+| **Automated Test Suite** | **PASS (196/196)** | 156 unit/UI/security, 16 Docker live, 19 audit e2e, 5 live offline pass with 0 failures. |
 | **Working Tree & Staged Changes** | **PASS** | 100% clean of raw secrets, credentials, and local machine paths. |
 | **Dependency Vulnerabilities** | **PASS** | 28 known CVEs in virtualenv tooling resolved via targeted upgrades; `pip-audit` reports 0 vulnerabilities. |
 | **Docker Sandboxing** | **PASS** | `--network none`, `--read-only` rootfs, non-root UID 1000:1000 verified. |
