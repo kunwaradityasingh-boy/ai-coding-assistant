@@ -16,7 +16,7 @@ def test_gemini_client_requires_api_key(monkeypatch):
 def test_gemini_model_name():
     from src.review.gemini_client import GEMINI_MODEL
 
-    assert GEMINI_MODEL == "gemini-3.6-flash"
+    assert GEMINI_MODEL == "gemini-3-flash-preview"
 
 
 def test_gemini_client_has_structured_generation_method():
