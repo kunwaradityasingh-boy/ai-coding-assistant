@@ -26,7 +26,10 @@ jobs:
           pip install -r requirements-dev.txt
 
       - name: Validate docker-compose.yml
-        run: docker compose -f docker-compose.yml config --quiet
+        run: |
+          cp .env.example .env
+          docker compose -f docker-compose.yml config --quiet
+          rm -f .env
 
       - name: Lint with flake8 (syntax & undefined names)
         run: flake8 src apps tests --count --select=E9,F63,F7,F82 --show-source --statistics
