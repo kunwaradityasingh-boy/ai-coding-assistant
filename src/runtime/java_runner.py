@@ -5,15 +5,18 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-MAX_OUTPUT_CHARS = 64 * 1024
+from src.runtime.process_utils import (
+    MAX_OUTPUT_CHARS,
+    _truncate_output,
+    run_managed_process,
+)
 
-
-def _truncate_output(text: str, limit: int = MAX_OUTPUT_CHARS) -> str:
-    if not text:
-        return ""
-    if len(text) <= limit:
-        return text
-    return text[:limit] + "\n... [output truncated]"
+__all__ = [
+    "MAX_OUTPUT_CHARS",
+    "_truncate_output",
+    "extract_class_name",
+    "run_java_code",
+]
 
 
 def _build_safe_env() -> dict[str, str]:
@@ -55,10 +58,17 @@ def run_java_code(
 ):
     """Compile and execute Java code locally using javac/java without Docker.
 
-    Security note: local subprocess execution enforces timeout, heap cap
-    (`-Xmx128m`), minimal environment variables, temp directory cleanup, and
-    output truncation, but NOT OS/kernel container isolation. Intended for
-    local/trusted educational environments.
+    Protections enforced:
+    - Minimal allowlisted environment variables.
+    - Temporary working directory with locked-file-safe cleanup.
+    - JVM heap cap (`-Xmx128m`) — note: does NOT cap native/off-heap memory
+      or CPU usage.
+    - Wall-clock timeout with full process-tree termination on expiry.
+    - Concurrent bounded stdout/stderr capture (64 KB per stream) during run.
+
+    Security limitation: this is NOT an OS/kernel-level security sandbox.
+    Executed code can still access user-readable files and open network
+    sockets. Intended for local, trusted, or educational use only.
     """
     class_name = extract_class_name(code)
     javac_bin = shutil.which("javac")
@@ -76,51 +86,72 @@ def run_java_code(
             "is_compilation_error": False,
         }
 
-    with tempfile.TemporaryDirectory() as temp_dir:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp_dir:
         source_file = Path(temp_dir) / f"{class_name}.java"
         source_file.write_text(code, encoding="utf-8")
         safe_env = _build_safe_env()
 
         try:
-            compile_res = subprocess.run(
+            comp_rc, comp_out, comp_err, comp_timed_out = run_managed_process(
                 [javac_bin, "-Xlint:all", str(source_file), "-d", temp_dir],
-                capture_output=True,
-                text=True,
                 timeout=timeout,
                 cwd=temp_dir,
                 env=safe_env,
+                max_output_chars=MAX_OUTPUT_CHARS,
             )
 
-            if compile_res.returncode != 0 or compile_only:
+            if comp_timed_out:
+                return {
+                    "success": False,
+                    "return_code": None,
+                    "stdout": "",
+                    "stderr": "Execution timed out.",
+                    "timed_out": True,
+                    "infrastructure_error": False,
+                    "class_name": class_name,
+                    "is_compilation_error": False,
+                }
+
+            if comp_rc != 0 or compile_only:
                 is_compilation_error = (
-                    compile_res.returncode != 0
-                    and "error:" in compile_res.stderr.lower()
+                    comp_rc != 0 and "error:" in comp_err.lower()
                 )
                 return {
-                    "success": compile_res.returncode == 0,
-                    "return_code": compile_res.returncode,
-                    "stdout": _truncate_output(compile_res.stdout),
-                    "stderr": _truncate_output(compile_res.stderr),
+                    "success": comp_rc == 0,
+                    "return_code": comp_rc,
+                    "stdout": comp_out,
+                    "stderr": comp_err,
                     "timed_out": False,
                     "infrastructure_error": False,
                     "class_name": class_name,
                     "is_compilation_error": is_compilation_error,
                 }
 
-            run_res = subprocess.run(
+            run_rc, run_out, run_err, run_timed_out = run_managed_process(
                 [java_bin, "-Xmx128m", "-cp", temp_dir, class_name],
-                capture_output=True,
-                text=True,
                 timeout=timeout,
                 cwd=temp_dir,
                 env=safe_env,
+                max_output_chars=MAX_OUTPUT_CHARS,
             )
 
+            if run_timed_out:
+                return {
+                    "success": False,
+                    "return_code": None,
+                    "stdout": "",
+                    "stderr": "Execution timed out.",
+                    "timed_out": True,
+                    "infrastructure_error": False,
+                    "class_name": class_name,
+                    "is_compilation_error": False,
+                }
+
             return {
-                "success": run_res.returncode == 0,
-                "return_code": run_res.returncode,
-                "stdout": _truncate_output(run_res.stdout),
-                "stderr": _truncate_output(run_res.stderr),
+                "success": run_rc == 0,
+                "return_code": run_rc,
+                "stdout": run_out,
+                "stderr": run_err,
                 "timed_out": False,
                 "infrastructure_error": False,
                 "class_name": class_name,

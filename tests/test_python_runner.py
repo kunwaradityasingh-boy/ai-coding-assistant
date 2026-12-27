@@ -1,5 +1,6 @@
 import subprocess
 
+from src.runtime import python_runner
 from src.runtime.python_runner import _truncate_output, run_python_code
 
 
@@ -23,24 +24,25 @@ def test_run_python_code_runtime_error_real():
 def test_run_python_code_uses_isolated_mode(monkeypatch):
     captured = {}
 
-    def fake_subprocess_run(cmd, **kwargs):
-        captured["cmd"] = cmd
+    def fake_run_managed(cmd, **kwargs):
+        captured["cmd"] = list(cmd)
         captured["env"] = kwargs.get("env", {})
-        return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="ok\n", stderr="")
+        return 0, "ok\n", "", False
 
-    monkeypatch.setattr(subprocess, "run", fake_subprocess_run)
+    monkeypatch.setattr(python_runner, "run_managed_process", fake_run_managed)
     result = run_python_code("print('ok')")
 
     assert result["success"] is True
     assert "-I" in captured["cmd"]
     assert captured["env"].get("PYTHONNOUSERSITE") == "1"
+    assert captured["env"].get("PYTHONUTF8") == "1"
 
 
 def test_run_python_code_handles_missing_python_executable(monkeypatch):
-    def fake_subprocess_run(*args, **kwargs):
+    def fake_popen(*args, **kwargs):
         raise FileNotFoundError("python executable not found")
 
-    monkeypatch.setattr(subprocess, "run", fake_subprocess_run)
+    monkeypatch.setattr(subprocess, "Popen", fake_popen)
     result = run_python_code("print('hello')")
 
     assert result["success"] is False
@@ -51,10 +53,10 @@ def test_run_python_code_handles_missing_python_executable(monkeypatch):
 
 
 def test_run_python_code_handles_subprocess_timeout(monkeypatch):
-    def fake_subprocess_run(*args, **kwargs):
-        raise subprocess.TimeoutExpired(cmd=args[0], timeout=3)
+    def fake_run_managed(cmd, **kwargs):
+        return None, "", "Execution timed out.", True
 
-    monkeypatch.setattr(subprocess, "run", fake_subprocess_run)
+    monkeypatch.setattr(python_runner, "run_managed_process", fake_run_managed)
     result = run_python_code("while True: pass")
 
     assert result["success"] is False

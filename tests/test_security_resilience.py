@@ -198,10 +198,10 @@ def test_local_runtime_missing_binary_detection(monkeypatch):
     import shutil
     import subprocess
 
-    def fake_run(*args, **kwargs):
+    def fake_popen(*args, **kwargs):
         raise FileNotFoundError("python missing")
 
-    monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.setattr(subprocess, "Popen", fake_popen)
     py_res = run_python_code("print(1)")
     assert py_res["success"] is False
     assert py_res["infrastructure_error"] is True
@@ -239,9 +239,13 @@ def test_mandatory_15_point_security_checklist():
     assert "TemporaryDirectory" in py_source
     assert "TemporaryDirectory" in java_source
 
-    # 5. Output truncation cap
-    assert "_truncate_output" in py_source
-    assert "_truncate_output" in java_source
+    # 5. Bounded concurrent output truncation cap during execution
+    from src.runtime import process_utils
+    proc_source = inspect.getsource(process_utils.run_managed_process)
+    assert "max_output_chars" in py_source
+    assert "max_output_chars" in java_source
+    assert "_drain_stream" in proc_source
+    assert "terminate_process_tree" in proc_source
 
     # 6. JVM heap ceiling
     assert "-Xmx128m" in java_source

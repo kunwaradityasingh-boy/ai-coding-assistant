@@ -4,15 +4,13 @@ import sys
 import tempfile
 from pathlib import Path
 
-MAX_OUTPUT_CHARS = 64 * 1024
+from src.runtime.process_utils import (
+    MAX_OUTPUT_CHARS,
+    _truncate_output,
+    run_managed_process,
+)
 
-
-def _truncate_output(text: str, limit: int = MAX_OUTPUT_CHARS) -> str:
-    if not text:
-        return ""
-    if len(text) <= limit:
-        return text
-    return text[:limit] + "\n... [output truncated]"
+__all__ = ["MAX_OUTPUT_CHARS", "_truncate_output", "run_python_code"]
 
 
 def _build_safe_env() -> dict[str, str]:
@@ -21,42 +19,62 @@ def _build_safe_env() -> dict[str, str]:
     env = {k: os.environ[k] for k in allowed if k in os.environ}
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     env["PYTHONNOUSERSITE"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
+    env["PYTHONUTF8"] = "1"
     return env
 
 
 def run_python_code(code: str, timeout: int = 3):
     """Execute Python code locally using isolated mode (`-I`) without Docker.
 
-    Security note: local subprocess execution provides timeout, isolated import
-    path (`-I`), minimal environment variables, temp directory cleanup, and
-    output truncation, but NOT OS/kernel container isolation. Intended for
-    local/trusted educational environments.
+    Protections enforced:
+    - Isolated interpreter mode (`-I`) and `PYTHONNOUSERSITE=1`.
+    - Minimal allowlisted environment variables.
+    - Temporary working directory with locked-file-safe cleanup.
+    - Wall-clock timeout with full process-tree termination on expiry.
+    - Concurrent bounded stdout/stderr capture (64 KB per stream) during run.
+
+    Security limitation: this is NOT an OS/kernel-level security sandbox.
+    Executed code can still access user-readable files, open network sockets,
+    and allocate memory without a hard OS ceiling. Intended for local,
+    trusted, or educational use only.
     """
-    with tempfile.TemporaryDirectory() as temp_dir:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp_dir:
         file_path = Path(temp_dir) / "code.py"
         file_path.write_text(code, encoding="utf-8")
 
         cmd = [
             sys.executable,
             "-I",
+            "-X",
+            "utf8",
             str(file_path),
         ]
 
         try:
-            result = subprocess.run(
+            return_code, stdout, stderr, timed_out = run_managed_process(
                 cmd,
-                capture_output=True,
-                text=True,
                 timeout=timeout,
                 cwd=temp_dir,
                 env=_build_safe_env(),
+                max_output_chars=MAX_OUTPUT_CHARS,
             )
 
+            if timed_out:
+                return {
+                    "success": False,
+                    "return_code": None,
+                    "stdout": "",
+                    "stderr": "Execution timed out.",
+                    "timed_out": True,
+                    "infrastructure_error": False,
+                }
+
             return {
-                "success": result.returncode == 0,
-                "return_code": result.returncode,
-                "stdout": _truncate_output(result.stdout),
-                "stderr": _truncate_output(result.stderr),
+                "success": return_code == 0,
+                "return_code": return_code,
+                "stdout": stdout,
+                "stderr": stderr,
                 "timed_out": False,
                 "infrastructure_error": False,
             }

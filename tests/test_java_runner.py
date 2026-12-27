@@ -1,6 +1,6 @@
 import shutil
-import subprocess
 
+from src.runtime import java_runner
 from src.runtime.java_runner import extract_class_name, run_java_code
 
 
@@ -23,15 +23,12 @@ def test_extract_class_name_ignores_comments_and_strings():
 def test_run_java_code_success(monkeypatch):
     monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
 
-    def fake_subprocess_run(cmd, **kwargs):
-        return subprocess.CompletedProcess(
-            args=cmd,
-            returncode=0,
-            stdout="Hello Java\n" if "java" in cmd[0] and "javac" not in cmd[0] else "",
-            stderr="",
-        )
+    def fake_run_managed(cmd, **kwargs):
+        if "javac" in cmd[0]:
+            return 0, "", "", False
+        return 0, "Hello Java\n", "", False
 
-    monkeypatch.setattr("subprocess.run", fake_subprocess_run)
+    monkeypatch.setattr(java_runner, "run_managed_process", fake_run_managed)
     result = run_java_code("public class Main { }")
 
     assert result["success"] is True
@@ -44,15 +41,10 @@ def test_run_java_code_success(monkeypatch):
 def test_run_java_code_compilation_error(monkeypatch):
     monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
 
-    def fake_subprocess_run(cmd, **kwargs):
-        return subprocess.CompletedProcess(
-            args=cmd,
-            returncode=1,
-            stdout="",
-            stderr="Main.java:5: error: ';' expected\n",
-        )
+    def fake_run_managed(cmd, **kwargs):
+        return 1, "", "Main.java:5: error: ';' expected\n", False
 
-    monkeypatch.setattr("subprocess.run", fake_subprocess_run)
+    monkeypatch.setattr(java_runner, "run_managed_process", fake_run_managed)
     result = run_java_code("public class Main { }")
 
     assert result["success"] is False
@@ -64,10 +56,10 @@ def test_run_java_code_compilation_error(monkeypatch):
 def test_run_java_code_timeout(monkeypatch):
     monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
 
-    def fake_subprocess_run(cmd, **kwargs):
-        raise subprocess.TimeoutExpired(cmd=cmd, timeout=5)
+    def fake_run_managed(cmd, **kwargs):
+        return None, "", "Execution timed out.", True
 
-    monkeypatch.setattr("subprocess.run", fake_subprocess_run)
+    monkeypatch.setattr(java_runner, "run_managed_process", fake_run_managed)
     result = run_java_code("public class Main { while(true); }")
 
     assert result["success"] is False
