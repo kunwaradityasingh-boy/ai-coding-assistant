@@ -1,9 +1,7 @@
+import shutil
 import subprocess
-from src.runtime.java_runner import (
-    _is_docker_infrastructure_error,
-    extract_class_name,
-    run_java_code,
-)
+
+from src.runtime.java_runner import extract_class_name, run_java_code
 
 
 def test_extract_class_name():
@@ -12,22 +10,24 @@ def test_extract_class_name():
     assert extract_class_name("System.out.println(1);") == "Main"
 
 
-def test_is_docker_infrastructure_error():
-    assert _is_docker_infrastructure_error("Cannot connect to the Docker daemon") is True
-    assert _is_docker_infrastructure_error("error during connect: connection refused") is True
-    assert _is_docker_infrastructure_error("Unable to find image 'eclipse-temurin:17-jdk' locally") is True
-    assert _is_docker_infrastructure_error("docker: Error response from daemon: pull access denied") is True
-    assert _is_docker_infrastructure_error("Exception in thread 'main'") is False
+def test_extract_class_name_ignores_comments_and_strings():
+    sample = (
+        '// public class Fake\n'
+        '/* class AlsoFake */\n'
+        'String x = "public class InStr";\n'
+        'public class RealMain {}'
+    )
+    assert extract_class_name(sample) == "RealMain"
 
 
 def test_run_java_code_success(monkeypatch):
+    monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
+
     def fake_subprocess_run(cmd, **kwargs):
-        assert "docker" in cmd
-        assert "eclipse-temurin:17-jdk" in cmd
         return subprocess.CompletedProcess(
             args=cmd,
             returncode=0,
-            stdout="Hello Java\n",
+            stdout="Hello Java\n" if "java" in cmd[0] and "javac" not in cmd[0] else "",
             stderr="",
         )
 
@@ -42,6 +42,8 @@ def test_run_java_code_success(monkeypatch):
 
 
 def test_run_java_code_compilation_error(monkeypatch):
+    monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
+
     def fake_subprocess_run(cmd, **kwargs):
         return subprocess.CompletedProcess(
             args=cmd,
@@ -60,6 +62,8 @@ def test_run_java_code_compilation_error(monkeypatch):
 
 
 def test_run_java_code_timeout(monkeypatch):
+    monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
+
     def fake_subprocess_run(cmd, **kwargs):
         raise subprocess.TimeoutExpired(cmd=cmd, timeout=5)
 
@@ -71,38 +75,10 @@ def test_run_java_code_timeout(monkeypatch):
     assert result["stderr"] == "Execution timed out."
 
 
-def test_run_java_code_docker_unavailable(monkeypatch):
-    def fake_subprocess_run(cmd, **kwargs):
-        return subprocess.CompletedProcess(
-            args=cmd,
-            returncode=1,
-            stdout="",
-            stderr="Cannot connect to the Docker daemon",
-        )
-
-    monkeypatch.setattr("subprocess.run", fake_subprocess_run)
+def test_run_java_code_jdk_unavailable(monkeypatch):
+    monkeypatch.setattr(shutil, "which", lambda name: None)
     result = run_java_code("public class Main { }")
 
     assert result["success"] is False
     assert result["infrastructure_error"] is True
-    assert "sandbox is currently unavailable" in result["stderr"].lower()
-
-
-def test_run_java_code_image_unavailable(monkeypatch):
-    def fake_subprocess_run(cmd, **kwargs):
-        return subprocess.CompletedProcess(
-            args=cmd,
-            returncode=125,
-            stdout="",
-            stderr=(
-                "Unable to find image 'eclipse-temurin:17-jdk' locally\n"
-                "docker: Error response from daemon: repository does not exist"
-            ),
-        )
-
-    monkeypatch.setattr("subprocess.run", fake_subprocess_run)
-    result = run_java_code("public class Main { }")
-
-    assert result["success"] is False
-    assert result["infrastructure_error"] is True
-    assert "sandbox is currently unavailable" in result["stderr"].lower()
+    assert "not available" in result["stderr"].lower()

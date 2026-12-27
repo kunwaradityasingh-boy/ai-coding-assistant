@@ -1,13 +1,25 @@
 import os
 import re
+import shutil
 import subprocess
 import tempfile
-import uuid
 from pathlib import Path
 
-# Override via JAVA_DOCKER_IMAGE with a SHA256-pinned digest in production
-# (e.g. eclipse-temurin@sha256:<digest>).
-DOCKER_IMAGE = os.getenv("JAVA_DOCKER_IMAGE", "eclipse-temurin:17-jdk")
+MAX_OUTPUT_CHARS = 64 * 1024
+
+
+def _truncate_output(text: str, limit: int = MAX_OUTPUT_CHARS) -> str:
+    if not text:
+        return ""
+    if len(text) <= limit:
+        return text
+    return text[:limit] + "\n... [output truncated]"
+
+
+def _build_safe_env() -> dict[str, str]:
+    """Minimal environment for local Java compilation and execution."""
+    allowed = ("PATH", "JAVA_HOME", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "LANG", "LC_ALL")
+    return {k: os.environ[k] for k in allowed if k in os.environ}
 
 
 def _strip_comments_and_strings(code: str) -> str:
@@ -16,22 +28,6 @@ def _strip_comments_and_strings(code: str) -> str:
         r"//[^\n]*|/\*[\s\S]*?\*/|\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'"
     )
     return pattern.sub(" ", code)
-
-
-def _is_docker_infrastructure_error(stderr: str) -> bool:
-    infrastructure_markers = [
-        "failed to connect to the docker API",
-        "is the docker daemon running",
-        "Cannot connect to the Docker daemon",
-        "error during connect",
-        "unable to find image",
-        "pull access denied",
-        "repository does not exist",
-    ]
-    return any(
-        marker.lower() in stderr.lower()
-        for marker in infrastructure_markers
-    )
 
 
 def extract_class_name(code: str) -> str:
@@ -57,114 +53,81 @@ def run_java_code(
     timeout: int = 10,
     compile_only: bool = False,
 ):
-    """Compile and execute Java code in an isolated Docker container.
+    """Compile and execute Java code locally using javac/java without Docker.
 
-    Uses OpenJDK 17 with strict security containment:
-    - --network none
-    - --read-only rootfs
-    - --tmpfs /tmp:rw,exec,nosuid,size=64m (allows loading compiled bytecode)
-    - --memory 256m (JVM overhead allowance)
-    - --cpus 1
-    - --pids-limit 64
-    - --user 1000:1000 (non-root)
-    - --cap-drop ALL
-    - --security-opt no-new-privileges:true
+    Security note: local subprocess execution enforces timeout, heap cap
+    (`-Xmx128m`), minimal environment variables, temp directory cleanup, and
+    output truncation, but NOT OS/kernel container isolation. Intended for
+    local/trusted educational environments.
     """
     class_name = extract_class_name(code)
-    container_name = f"sandbox_java_{uuid.uuid4().hex[:12]}"
+    javac_bin = shutil.which("javac")
+    java_bin = shutil.which("java")
+
+    if not javac_bin or (not compile_only and not java_bin):
+        return {
+            "success": False,
+            "return_code": None,
+            "stdout": "",
+            "stderr": "Local Java JDK (javac/java) is not available.",
+            "timed_out": False,
+            "infrastructure_error": True,
+            "class_name": class_name,
+            "is_compilation_error": False,
+        }
 
     with tempfile.TemporaryDirectory() as temp_dir:
         source_file = Path(temp_dir) / f"{class_name}.java"
         source_file.write_text(code, encoding="utf-8")
-        container_source_path = f"/tmp/{class_name}.java"
-
-        if compile_only:
-            sh_cmd = f"javac -Xlint:all {container_source_path} -d /tmp"
-        else:
-            sh_cmd = (
-                f"javac -Xlint:all {container_source_path} -d /tmp && "
-                f"java -XX:MaxRAMPercentage=70.0 -Xmx128m -cp /tmp {class_name}"
-            )
-
-        cmd = [
-            "docker",
-            "run",
-            "--rm",
-            "--name",
-            container_name,
-            "--user",
-            "1000:1000",
-            "--cap-drop",
-            "ALL",
-            "--security-opt",
-            "no-new-privileges:true",
-            "--network",
-            "none",
-            "--read-only",
-            "--tmpfs",
-            "/tmp:rw,exec,nosuid,size=64m",
-            "--cpus",
-            "1",
-            "--memory",
-            "256m",
-            "--pids-limit",
-            "64",
-            "-v",
-            f"{source_file}:{container_source_path}:ro",
-            DOCKER_IMAGE,
-            "sh",
-            "-c",
-            sh_cmd,
-        ]
+        safe_env = _build_safe_env()
 
         try:
-            result = subprocess.run(
-                cmd,
+            compile_res = subprocess.run(
+                [javac_bin, "-Xlint:all", str(source_file), "-d", temp_dir],
                 capture_output=True,
                 text=True,
                 timeout=timeout,
+                cwd=temp_dir,
+                env=safe_env,
             )
 
-            if _is_docker_infrastructure_error(result.stderr):
+            if compile_res.returncode != 0 or compile_only:
+                is_compilation_error = (
+                    compile_res.returncode != 0
+                    and "error:" in compile_res.stderr.lower()
+                )
                 return {
-                    "success": False,
-                    "return_code": None,
-                    "stdout": "",
-                    "stderr": "Code execution sandbox is currently unavailable.",
+                    "success": compile_res.returncode == 0,
+                    "return_code": compile_res.returncode,
+                    "stdout": _truncate_output(compile_res.stdout),
+                    "stderr": _truncate_output(compile_res.stderr),
                     "timed_out": False,
-                    "infrastructure_error": True,
+                    "infrastructure_error": False,
                     "class_name": class_name,
-                    "is_compilation_error": False,
+                    "is_compilation_error": is_compilation_error,
                 }
 
-            # Determine if non-zero return code was from compilation vs runtime
-            is_compilation_error = (
-                result.returncode != 0
-                and "error:" in result.stderr.lower()
-                and "exception in thread" not in result.stderr.lower()
+            run_res = subprocess.run(
+                [java_bin, "-Xmx128m", "-cp", temp_dir, class_name],
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+                cwd=temp_dir,
+                env=safe_env,
             )
 
             return {
-                "success": result.returncode == 0,
-                "return_code": result.returncode,
-                "stdout": result.stdout,
-                "stderr": result.stderr,
+                "success": run_res.returncode == 0,
+                "return_code": run_res.returncode,
+                "stdout": _truncate_output(run_res.stdout),
+                "stderr": _truncate_output(run_res.stderr),
                 "timed_out": False,
                 "infrastructure_error": False,
                 "class_name": class_name,
-                "is_compilation_error": is_compilation_error,
+                "is_compilation_error": False,
             }
 
         except subprocess.TimeoutExpired:
-            try:
-                subprocess.run(
-                    ["docker", "rm", "-f", container_name],
-                    capture_output=True,
-                    timeout=5,
-                )
-            except Exception:
-                pass
-
             return {
                 "success": False,
                 "return_code": None,
@@ -181,7 +144,7 @@ def run_java_code(
                 "success": False,
                 "return_code": None,
                 "stdout": "",
-                "stderr": "Code execution sandbox is currently unavailable.",
+                "stderr": "Local Java JDK (javac/java) is not available.",
                 "timed_out": False,
                 "infrastructure_error": True,
                 "class_name": class_name,

@@ -5,8 +5,8 @@ from apps.api.main import (
     _check_rate_limit,
     _rate_limit_store,
 )
-from src.runtime.python_runner import _is_docker_infrastructure_error
-from src.runtime.java_runner import extract_class_name
+from src.runtime.python_runner import run_python_code
+from src.runtime.java_runner import extract_class_name, run_java_code
 from src.review.review_service import ReviewService
 from src.review.local_reviewer import LocalReviewer
 
@@ -193,25 +193,23 @@ def test_offline_mode_strict_air_gap_guarantee(monkeypatch):
     assert data["review"]["source"] in ("local", "local-fallback", "ollama")
 
 
-def test_docker_infrastructure_error_detection():
-    """Verify docker daemon connection failures are classified as infrastructure errors."""
-    error_samples = [
-        "Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?",
-        (
-            "error during connect: Get http://%2F%2F.%2Fpipe%2Fdocker_engine/v1.24/info: "
-            "open //./pipe/docker_engine: The system cannot find the file specified."
-        ),
-        (
-            "Error response from daemon: pull access denied for python, "
-            "repository does not exist or may require 'docker login'"
-        ),
-        "Unable to find image 'eclipse-temurin:17-jdk' locally",
-    ]
-    for err in error_samples:
-        assert _is_docker_infrastructure_error(err) is True
+def test_local_runtime_missing_binary_detection(monkeypatch):
+    """Verify missing local Python/Java runtimes are classified as infrastructure errors."""
+    import shutil
+    import subprocess
 
-    normal_stderr = "Traceback (most recent call last):\nZeroDivisionError: division by zero"
-    assert _is_docker_infrastructure_error(normal_stderr) is False
+    def fake_run(*args, **kwargs):
+        raise FileNotFoundError("python missing")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    py_res = run_python_code("print(1)")
+    assert py_res["success"] is False
+    assert py_res["infrastructure_error"] is True
+
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    java_res = run_java_code("public class Main {}")
+    assert java_res["success"] is False
+    assert java_res["infrastructure_error"] is True
 
 
 # =====================================================================
@@ -219,65 +217,47 @@ def test_docker_infrastructure_error_detection():
 # =====================================================================
 
 def test_mandatory_15_point_security_checklist():
-    """Validates the 15 defensive security controls enforced across the project."""
+    """Validates local subprocess safety and API security controls."""
     import inspect
     from src.runtime import python_runner, java_runner
 
     py_source = inspect.getsource(python_runner.run_python_code)
     java_source = inspect.getsource(java_runner.run_java_code)
 
-    # 1. Docker network isolation (--network none)
-    assert "--network" in py_source and "none" in py_source
-    assert "--network" in java_source and "none" in java_source
+    # 1. No Docker dependency in runtime runners
+    assert "docker" not in py_source.lower() or "without docker" in py_source.lower()
+    assert "docker" not in java_source.lower() or "without docker" in java_source.lower()
 
-    # 2. Immutable root filesystem (--read-only)
-    assert "--read-only" in py_source
-    assert "--read-only" in java_source
+    # 2. Isolated Python execution mode (-I)
+    assert '"-I"' in py_source
 
-    # 3. Non-root user execution (1000:1000)
-    assert "--user" in py_source and "1000:1000" in py_source
-    assert "--user" in java_source and "1000:1000" in java_source
+    # 3. Minimal sanitized environment
+    assert "_build_safe_env" in py_source
+    assert "_build_safe_env" in java_source
 
-    # 4. Security opt no-new-privileges
-    assert "no-new-privileges:true" in py_source
-    assert "no-new-privileges:true" in java_source
+    # 4. TemporaryDirectory isolation & automatic cleanup
+    assert "TemporaryDirectory" in py_source
+    assert "TemporaryDirectory" in java_source
 
-    # 5. Linux capability drop (ALL)
-    assert "--cap-drop" in py_source and "ALL" in py_source
-    assert "--cap-drop" in java_source and "ALL" in java_source
+    # 5. Output truncation cap
+    assert "_truncate_output" in py_source
+    assert "_truncate_output" in java_source
 
-    # 6. Memory limits enforced
-    assert "--memory" in py_source and "128m" in py_source
-    assert "--memory" in java_source and "256m" in java_source
+    # 6. JVM heap ceiling
+    assert "-Xmx128m" in java_source
 
-    # 7. CPU quota enforced
-    assert "--cpus" in py_source
-    assert "--cpus" in java_source
-
-    # 8. PID limits (fork-bomb prevention)
-    assert "--pids-limit" in py_source and "64" in py_source
-    assert "--pids-limit" in java_source and "64" in java_source
-
-    # 9. Execution timeout enforced
+    # 7. Execution timeout enforced
     assert "timeout=" in py_source
     assert "timeout=" in java_source
 
-    # 10. Code payload ceiling (64 KB)
+    # 8. Code payload ceiling (64 KB)
     assert app.config.get("MAX_CODE_SIZE", 64 * 1024) <= 64 * 1024
 
-    # 11. Request body ceiling (1 MB)
+    # 9. Request body ceiling (1 MB)
     assert app.config.get("MAX_CONTENT_LENGTH") == 1 * 1024 * 1024
 
-    # 12. Rate limiting protection
+    # 10. Rate limiting protection
     assert callable(_check_rate_limit)
 
-    # 13. Error sanitization / secret masking
+    # 11. Error sanitization / secret masking
     assert _sanitize_error_message("AIzaSyTestKey12345678901234567890123") == "[REDACTED]"
-
-    # 14. Ephemeral container cleanup (--rm)
-    assert "--rm" in py_source
-    assert "--rm" in java_source
-
-    # 15. Read-only volume bind mounts (:ro)
-    assert ":ro" in py_source
-    assert ":ro" in java_source

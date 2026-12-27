@@ -1,6 +1,6 @@
 import os
 import re
-import subprocess
+import shutil
 import sys
 import time
 from collections import defaultdict
@@ -34,16 +34,12 @@ _rate_limit_store = defaultdict(list)
 _rate_limit_last_cleanup = 0.0
 
 
-def _is_docker_available() -> bool:
-    try:
-        proc = subprocess.run(
-            ["docker", "info"],
-            capture_output=True,
-            timeout=4,
-        )
-        return proc.returncode == 0
-    except Exception:
-        return False
+def _is_local_java_available() -> bool:
+    return bool(shutil.which("javac") and shutil.which("java"))
+
+
+def _is_local_python_available() -> bool:
+    return bool(sys.executable and Path(sys.executable).exists())
 
 
 def _is_ollama_available() -> bool:
@@ -243,16 +239,23 @@ def home():
 def health_check():
     from src.review.ai_config import GEMINI_API_KEY, OLLAMA_MODEL
 
-    docker_ok = _is_docker_available()
+    python_ok = _is_local_python_available()
+    java_ok = _is_local_java_available()
     ollama_ok = _is_ollama_available()
     gemini_configured = bool(GEMINI_API_KEY)
 
     return jsonify(
         {
             "status": "healthy",
+            "execution_runtime": {
+                "engine": "local-subprocess",
+                "python_available": python_ok,
+                "java_available": java_ok,
+            },
+            # Backward-compatible status key for existing UI clients
             "docker_sandbox": {
-                "available": docker_ok,
-                "engine": "docker",
+                "available": python_ok or java_ok,
+                "engine": "local-subprocess",
             },
             "ai_providers": {
                 "gemini": {

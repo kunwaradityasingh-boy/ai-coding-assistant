@@ -2,11 +2,11 @@
 
 ![CI](https://github.com/kunwaradityasingh-boy/ai-coding-assistant/actions/workflows/ci.yml/badge.svg)
 ![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=flat-square&logo=python&logoColor=white)
-![Java](https://img.shields.io/badge/Java-17_OpenJDK-ED8B00?style=flat-square&logo=openjdk&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-Sandbox-2496ED?style=flat-square&logo=docker&logoColor=white)
+![Java](https://img.shields.io/badge/Java-JDK_17+-ED8B00?style=flat-square&logo=openjdk&logoColor=white)
+![Runtime](https://img.shields.io/badge/Runtime-Local_Subprocess_(No_Docker)-35D6F2?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-35D6F2?style=flat-square)
 
-A professional multi-language AI coding assistant and code review agent combining deterministic syntax parsing, compiler/runtime diagnostics, isolated Docker sandboxed execution, **Dual-Mode AI review (Cloud Gemini & Local Ollama)**, beginner-friendly tutoring, targeted automated fixing, and sandbox re-verification for **Python 3.11** and **Java 17 (OpenJDK)**.
+A professional multi-language AI coding assistant and code review agent combining deterministic syntax parsing, compiler/runtime diagnostics, **Docker-free local subprocess execution** (Python `-I` isolated mode + Java `javac`/`java`), **Dual-Mode AI review (Cloud Gemini & Local Ollama)**, beginner-friendly tutoring, targeted automated fixing, and re-verification for **Python 3.11+** and **Java (JDK 17+)**.
 
 ---
 
@@ -23,8 +23,10 @@ The assistant supports three operational modes, configurable via `.env` (`AI_MOD
 
 ## Supported Languages & Environments
 
-- **Python 3.11**: AST syntax parsing, Flake8 static linting, locked-down Docker execution (`python:3.11-alpine`), targeted `ZeroDivisionError` repair and verification.
-- **Java 17 (OpenJDK)**: Compiler-backed validation (`javac -Xlint`), isolated Docker execution (`eclipse-temurin:17-jdk`), diagnostic column parsing, targeted `ArithmeticException` repair and verification.
+- **Python 3.11+**: AST syntax parsing, Flake8 static linting, isolated local execution (`python -I` with minimal env, timeout & output cap), targeted `ZeroDivisionError` repair and verification.
+- **Java (JDK 17+)**: Compiler-backed validation (`javac -Xlint:all`), local execution (`java -Xmx128m` with timeout & output cap), diagnostic column parsing, targeted `ArithmeticException` repair and verification.
+
+> **No Docker required:** This project runs directly using your local Python and Java JDK installations. Local subprocess execution is intended for **trusted / educational / local development** environments.
 
 ---
 
