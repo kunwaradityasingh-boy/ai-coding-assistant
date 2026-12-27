@@ -522,6 +522,13 @@ def analyze_code():
         ), 500
 
 
+from apps.api.model_routes import models_bp  # noqa: E402
+from apps.api.workspace_routes import workspace_bp  # noqa: E402
+
+app.register_blueprint(models_bp)
+app.register_blueprint(workspace_bp)
+
+
 if __name__ == "__main__":
     debug_mode = os.getenv(
         "FLASK_DEBUG",

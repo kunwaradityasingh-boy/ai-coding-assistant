@@ -1,0 +1,173 @@
+"""Strict workspace path validation, secret denylist, and binary checks."""
+from __future__ import annotations
+
+import fnmatch
+import os
+from pathlib import Path
+
+MAX_INDEX_FILE_BYTES = 256 * 1024  # 256 KB ceiling for low-RAM safety
+
+SECRET_FILE_PATTERNS = (
+    ".env",
+    ".env.*",
+    "*.pem",
+    "*.key",
+    "*.p12",
+    "*.pfx",
+    "id_rsa",
+    "id_rsa.*",
+    "id_ed25519",
+    "id_ed25519.*",
+    "credentials.json",
+    "secrets.json",
+    "secrets.yaml",
+    "secrets.yml",
+)
+
+ALLOWED_EXTENSIONS = frozenset({
+    ".py",
+    ".java",
+    ".c",
+    ".h",
+    ".cpp",
+    ".cc",
+    ".cxx",
+    ".hpp",
+    ".js",
+    ".mjs",
+    ".cjs",
+    ".jsx",
+    ".ts",
+    ".tsx",
+    ".json",
+    ".yaml",
+    ".yml",
+    ".toml",
+    ".ini",
+    ".cfg",
+    ".md",
+    ".txt",
+    ".html",
+    ".css",
+    ".sql",
+    ".sh",
+    ".ps1",
+})
+
+EXTENSION_TO_LANGUAGE = {
+    ".py": "python",
+    ".java": "java",
+    ".c": "c",
+    ".h": "c",
+    ".cpp": "cpp",
+    ".cc": "cpp",
+    ".cxx": "cpp",
+    ".hpp": "cpp",
+    ".js": "javascript",
+    ".mjs": "javascript",
+    ".cjs": "javascript",
+    ".jsx": "javascript",
+    ".ts": "typescript",
+    ".tsx": "typescript",
+    ".json": "json",
+    ".yaml": "yaml",
+    ".yml": "yaml",
+    ".toml": "toml",
+    ".md": "markdown",
+    ".html": "html",
+    ".css": "css",
+    ".sql": "sql",
+    ".sh": "shell",
+    ".ps1": "powershell",
+}
+
+
+class PathSecurityError(ValueError):
+    """Raised when a path escapes the workspace or targets a denied file."""
+
+
+def is_secret_filename(name: str) -> bool:
+    lower = name.lower()
+    if lower == ".env.example":
+        return False
+    return any(fnmatch.fnmatch(lower, pat) for pat in SECRET_FILE_PATTERNS)
+
+
+def detect_language(path: Path) -> str:
+    return EXTENSION_TO_LANGUAGE.get(path.suffix.lower(), "text")
+
+
+def is_binary_file(path: Path, sample_size: int = 4096) -> bool:
+    try:
+        with path.open("rb") as fh:
+            chunk = fh.read(sample_size)
+        return b"\x00" in chunk
+    except OSError:
+        return True
+
+
+def resolve_safe_path(root: Path, rel_path: str) -> Path:
+    """Resolve `rel_path` strictly inside `root`, rejecting traversal,
+    symlinks escaping root, and secret filenames.
+    """
+    if not isinstance(rel_path, str) or not rel_path.strip():
+        raise PathSecurityError("Path must be a non-empty string.")
+
+    cleaned = rel_path.replace("\\", "/")
+    if cleaned.startswith("/") or (len(cleaned) >= 2 and cleaned[1] == ":"):
+        raise PathSecurityError("Absolute paths are not allowed.")
+
+    root_resolved = root.resolve()
+    candidate = root_resolved / rel_path
+
+    # Explicit symlink check before and after resolve
+    try:
+        if os.path.islink(candidate):
+            target = candidate.resolve()
+            if not target.is_relative_to(root_resolved):
+                raise PathSecurityError("Symlink target escapes workspace root.")
+    except OSError as err:
+        raise PathSecurityError("Invalid symlink target.") from err
+
+    try:
+        resolved = candidate.resolve()
+    except OSError as err:
+        raise PathSecurityError("Path could not be resolved safely.") from err
+
+    if not resolved.is_relative_to(root_resolved):
+        raise PathSecurityError("Path escapes workspace root.")
+
+    if is_secret_filename(resolved.name):
+        raise PathSecurityError(f"Access to secret file '{resolved.name}' is denied.")
+
+    return resolved
+
+
+def is_allowed_index_file(root: Path, file_path: Path) -> tuple[bool, str]:
+    """Check whether a file is safe and eligible for repository indexing."""
+    if os.path.islink(file_path):
+        try:
+            target = file_path.resolve()
+            if not target.is_relative_to(root.resolve()):
+                return False, "symlink_escape"
+        except OSError:
+            return False, "invalid_symlink"
+
+    if is_secret_filename(file_path.name):
+        return False, "secret_file"
+
+    if file_path.suffix.lower() not in ALLOWED_EXTENSIONS:
+        return False, "unsupported_extension"
+
+    try:
+        size = file_path.stat().st_size
+    except OSError:
+        return False, "stat_error"
+
+    if size > MAX_INDEX_FILE_BYTES:
+        return False, "oversized"
+
+    if is_binary_file(file_path):
+        return False, "binary_file"
+
+    return True, "ok"

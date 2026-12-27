@@ -21,3 +21,6 @@ __pycache__/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Local SQLite repository index & assistant state
+.assistant_data/
