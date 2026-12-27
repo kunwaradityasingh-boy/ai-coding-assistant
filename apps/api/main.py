@@ -58,7 +58,7 @@ def _sanitize_error_message(message: str) -> str:
     if not message:
         return "An unexpected error occurred."
     sanitized = re.sub(
-        r"(AIzaSy[A-Za-z0-9_-]{33}|AQ\.[A-Za-z0-9_-]{40,}|Bearer\s+[A-Za-z0-9._-]+)",
+        r"(AIzaSy[A-Za-z0-9_-]{20,}|AQ\.[A-Za-z0-9_-]{20,}|Bearer\s+[A-Za-z0-9._-]+)",
         "[REDACTED]",
         str(message),
     )
