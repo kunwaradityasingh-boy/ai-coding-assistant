@@ -1,5 +1,11 @@
 # AI Coding Assistant & Code Review Agent
 
+![CI](https://github.com/kunwaradityasingh-boy/ai-coding-assistant/actions/workflows/ci.yml/badge.svg)
+![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=flat-square&logo=python&logoColor=white)
+![Java](https://img.shields.io/badge/Java-17_OpenJDK-ED8B00?style=flat-square&logo=openjdk&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Sandbox-2496ED?style=flat-square&logo=docker&logoColor=white)
+![License](https://img.shields.io/badge/License-MIT-35D6F2?style=flat-square)
+
 A professional multi-language AI coding assistant and code review agent combining deterministic syntax parsing, compiler/runtime diagnostics, isolated Docker sandboxed execution, **Dual-Mode AI review (Cloud Gemini & Local Ollama)**, beginner-friendly tutoring, targeted automated fixing, and sandbox re-verification for **Python 3.11** and **Java 17 (OpenJDK)**.
 
 ---
@@ -11,7 +17,7 @@ The assistant supports three operational modes, configurable via `.env` (`AI_MOD
 1. **Auto Mode (Default)**: Multi-tier fallback hierarchy:
    $$\text{Gemini Cloud} \xrightarrow{\text{if unavailable}} \text{Local Ollama} \xrightarrow{\text{if unavailable}} \text{Deterministic Local Rules}$$
 2. **Offline Mode**: Air-gapped execution with **strictly zero cloud egress**. All review operations run locally via Ollama (`qwen2.5:3b`) with deterministic rule fallback. Ideal for air-gapped environments and private codebases.
-3. **Online Mode**: Uses Google Gemini (`gemini-3.6-flash`) directly. If cloud services or API keys fail, errors are reported honestly without silent degradation.
+3. **Online Mode**: Uses Google Gemini (`gemini-3-flash-preview`, configurable via `GEMINI_MODEL`) directly. If cloud services or API keys fail, errors are reported honestly without silent degradation.
 
 ---
 

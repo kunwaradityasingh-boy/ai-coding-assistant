@@ -6,7 +6,7 @@ from google.genai import errors
 from src.review.ai_config import GEMINI_API_KEY
 
 
-GEMINI_MODEL = "gemini-3.6-flash"
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3-flash-preview")
 
 
 class GeminiClient:
@@ -15,7 +15,7 @@ class GeminiClient:
         if not GEMINI_API_KEY:
             raise ValueError("GEMINI_API_KEY is not configured.")
 
-        self.model = model or os.getenv("GEMINI_MODEL", "gemini-3-flash-preview")
+        self.model = model or os.getenv("GEMINI_MODEL", GEMINI_MODEL)
         self.client = genai.Client(api_key=GEMINI_API_KEY)
 
     def generate(self, prompt: str) -> str:

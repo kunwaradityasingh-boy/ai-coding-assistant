@@ -1,10 +1,21 @@
+import os
 import re
 import subprocess
 import tempfile
 import uuid
 from pathlib import Path
 
-DOCKER_IMAGE = "eclipse-temurin:17-jdk"
+# Override via JAVA_DOCKER_IMAGE with a SHA256-pinned digest in production
+# (e.g. eclipse-temurin@sha256:<digest>).
+DOCKER_IMAGE = os.getenv("JAVA_DOCKER_IMAGE", "eclipse-temurin:17-jdk")
+
+
+def _strip_comments_and_strings(code: str) -> str:
+    """Remove Java comments and string/char literals before regex scanning."""
+    pattern = re.compile(
+        r"//[^\n]*|/\*[\s\S]*?\*/|\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'"
+    )
+    return pattern.sub(" ", code)
 
 
 def _is_docker_infrastructure_error(stderr: str) -> bool:
@@ -27,12 +38,14 @@ def extract_class_name(code: str) -> str:
     """Extract public class name or first class name from Java code.
 
     Defaults to 'Main' if no explicit class declaration is found.
+    Ignores comments and string/char literals.
     """
-    public_match = re.search(r'public\s+class\s+([A-Za-z0-9_]+)', code)
+    cleaned = _strip_comments_and_strings(code)
+    public_match = re.search(r"\bpublic\s+class\s+([A-Za-z0-9_]+)", cleaned)
     if public_match:
         return public_match.group(1)
 
-    class_match = re.search(r'class\s+([A-Za-z0-9_]+)', code)
+    class_match = re.search(r"\bclass\s+([A-Za-z0-9_]+)", cleaned)
     if class_match:
         return class_match.group(1)
 

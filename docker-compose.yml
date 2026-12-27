@@ -10,14 +10,15 @@
 # 2. Untrusted student code is NEVER executed inside the `api` container. Instead, `python_runner.py`
 #    spawns an isolated sibling container using:
 #      - --network none (strictly no internet/LAN access)
-#      - --memory 128m (hard RAM ceiling)
-#      - --cpus 0.5 (CPU quota)
-#      - --pids-limit 32 (fork-bomb prevention)
+#      - --memory 128m (Python) / 256m (Java) hard RAM ceiling
+#      - --cpus 1 (CPU quota)
+#      - --pids-limit 64 (fork-bomb prevention)
 #      - --read-only (immutable root filesystem)
-#      - --user nobody (unprivileged UID 65534)
-#      - --tmpfs /tmp:rw,noexec,nosuid,size=16m
-# 3. This clean separation ensures that untrusted code runs within an isolated sandbox boundary,
-#    completely decoupled from the trusted API service.
+#      - --user 1000:1000 (unprivileged non-root UID/GID)
+#      - --cap-drop ALL --security-opt no-new-privileges:true
+#      - --tmpfs /tmp:rw,noexec,nosuid,size=16m (Python) / rw,exec,nosuid,size=64m (Java)
+# 3. NOTE (Docker-in-Docker limitation): bind-mounting a container-local temp dir via the host
+#    Docker socket requires matching host paths or migrating the runner to stdin/tar streaming.
 
 services:
   api:
@@ -55,9 +56,9 @@ services:
     ports:
       - "127.0.0.1:5001:5001"
     environment:
+      - HOST=0.0.0.0
       - PORT=5001
       - FLASK_DEBUG=false
-      - API_URL=http://localhost:5000
     depends_on:
       api:
         condition: service_healthy

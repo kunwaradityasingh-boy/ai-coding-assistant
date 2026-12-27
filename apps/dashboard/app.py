@@ -32,21 +32,22 @@ def favicon():
 
 if __name__ == "__main__":
     debug_mode = os.getenv("FLASK_DEBUG", "false").lower() == "true"
+    host = os.getenv("HOST", "127.0.0.1")
     port = int(os.getenv("PORT", "5001"))
 
     if debug_mode:
         app.run(
-            host="0.0.0.0",
+            host=host,
             port=port,
             debug=True,
         )
     else:
         try:
             from waitress import serve
-            serve(app, host="0.0.0.0", port=port)
+            serve(app, host=host, port=port)
         except ImportError:
             app.run(
-                host="0.0.0.0",
+                host=host,
                 port=port,
                 debug=False,
             )

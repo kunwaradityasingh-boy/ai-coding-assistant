@@ -52,7 +52,7 @@ def run_python_code(code: str, timeout: int = 3):
                     "none",
                     "--read-only",
                     "--tmpfs",
-                    "/tmp",
+                    "/tmp:rw,noexec,nosuid,size=16m",
                     "--cpus",
                     "1",
                     "--memory",

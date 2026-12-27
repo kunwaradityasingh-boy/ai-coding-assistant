@@ -31,6 +31,7 @@ app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 1 * 1024 * 1024
 
 _rate_limit_store = defaultdict(list)
+_rate_limit_last_cleanup = 0.0
 
 
 def _is_docker_available() -> bool:
@@ -57,11 +58,25 @@ def _sanitize_error_message(message: str) -> str:
     if not message:
         return "An unexpected error occurred."
     sanitized = re.sub(
-        r"(AIzaSy[A-Za-z0-9_-]{33}|AQ\.[A-Za-z0-9_-]{40,}|[A-Za-z0-9_-]{32,})",
+        r"(AIzaSy[A-Za-z0-9_-]{33}|AQ\.[A-Za-z0-9_-]{40,}|Bearer\s+[A-Za-z0-9._-]+)",
         "[REDACTED]",
         str(message),
     )
     return sanitized
+
+
+def _prune_rate_limit_store(window_start: float, now: float) -> None:
+    """Periodically evict stale IP buckets to prevent unbounded memory growth."""
+    global _rate_limit_last_cleanup
+    if now - _rate_limit_last_cleanup < 60.0:
+        return
+    _rate_limit_last_cleanup = now
+    stale_ips = [
+        ip for ip, ts_list in _rate_limit_store.items()
+        if not ts_list or ts_list[-1] <= window_start
+    ]
+    for ip in stale_ips:
+        _rate_limit_store.pop(ip, None)
 
 
 def _check_rate_limit():
@@ -69,6 +84,8 @@ def _check_rate_limit():
 
     Bypassed when app.config["TESTING"] is True or
     app.config["RATE_LIMIT_ENABLED"] is False.
+    Note: for multi-worker production deployments, replace with a shared
+    store (e.g. Redis).
     """
     if app.config.get("TESTING", False) or not app.config.get(
         "RATE_LIMIT_ENABLED", True
@@ -79,6 +96,8 @@ def _check_rate_limit():
     client_ip = request.remote_addr or "127.0.0.1"
     now = time.time()
     window_start = now - 60.0
+
+    _prune_rate_limit_store(window_start, now)
 
     timestamps = [t for t in _rate_limit_store[client_ip] if t > window_start]
     if timestamps:
@@ -99,6 +118,67 @@ def _check_rate_limit():
 
     _rate_limit_store[client_ip].append(now)
     return None
+
+
+def _validate_code_request():
+    """Validate common JSON body fields for /run and /analyze endpoints.
+
+    Returns (data, code, language, None) on success, or
+    (None, None, None, (response, status_code)) on validation error.
+    """
+    data = request.get_json(silent=True)
+
+    if data is None:
+        return None, None, None, (
+            jsonify({"success": False, "error": "Invalid JSON request."}),
+            400,
+        )
+
+    if not data or "code" not in data:
+        return None, None, None, (
+            jsonify({"success": False, "error": "Code is required."}),
+            400,
+        )
+
+    code = data["code"]
+
+    if not isinstance(code, str):
+        return None, None, None, (
+            jsonify({"success": False, "error": "Code must be a string."}),
+            400,
+        )
+
+    if not code.strip():
+        return None, None, None, (
+            jsonify({"success": False, "error": "Code cannot be empty."}),
+            400,
+        )
+
+    max_code_size = app.config.get("MAX_CODE_SIZE", 64 * 1024)
+    if len(code) > max_code_size:
+        return None, None, None, (
+            jsonify(
+                {
+                    "success": False,
+                    "error": f"Code exceeds maximum allowed size of {max_code_size // 1024} KB.",
+                }
+            ),
+            400,
+        )
+
+    language = str(data.get("language", "python")).lower()
+    if language not in ("python", "java"):
+        return None, None, None, (
+            jsonify(
+                {
+                    "success": False,
+                    "error": f"Unsupported language: '{language}'. Supported languages: python, java.",
+                }
+            ),
+            400,
+        )
+
+    return data, code, language, None
 
 
 @app.errorhandler(413)
@@ -195,59 +275,9 @@ def run_code():
     if rate_limit_error is not None:
         return rate_limit_error
 
-    data = request.get_json(silent=True)
-
-    if data is None:
-        return jsonify(
-            {
-                "success": False,
-                "error": "Invalid JSON request.",
-            }
-        ), 400
-
-    if not data or "code" not in data:
-        return jsonify(
-            {
-                "success": False,
-                "error": "Code is required.",
-            }
-        ), 400
-
-    code = data["code"]
-
-    if not isinstance(code, str):
-        return jsonify(
-            {
-                "success": False,
-                "error": "Code must be a string.",
-            }
-        ), 400
-
-    if not code.strip():
-        return jsonify(
-            {
-                "success": False,
-                "error": "Code cannot be empty.",
-            }
-        ), 400
-
-    max_code_size = app.config.get("MAX_CODE_SIZE", 64 * 1024)
-    if len(code) > max_code_size:
-        return jsonify(
-            {
-                "success": False,
-                "error": f"Code exceeds maximum allowed size of {max_code_size // 1024} KB.",
-            }
-        ), 400
-
-    language = data.get("language", "python").lower()
-    if language not in ("python", "java"):
-        return jsonify(
-            {
-                "success": False,
-                "error": f"Unsupported language: '{language}'. Supported languages: python, java.",
-            }
-        ), 400
+    _, code, language, err = _validate_code_request()
+    if err is not None:
+        return err
 
     try:
         if language == "java":
@@ -296,59 +326,9 @@ def analyze_code():
     if rate_limit_error is not None:
         return rate_limit_error
 
-    data = request.get_json(silent=True)
-
-    if data is None:
-        return jsonify(
-            {
-                "success": False,
-                "error": "Invalid JSON request.",
-            }
-        ), 400
-
-    if not data or "code" not in data:
-        return jsonify(
-            {
-                "success": False,
-                "error": "Code is required.",
-            }
-        ), 400
-
-    code = data["code"]
-
-    if not isinstance(code, str):
-        return jsonify(
-            {
-                "success": False,
-                "error": "Code must be a string.",
-            }
-        ), 400
-
-    if not code.strip():
-        return jsonify(
-            {
-                "success": False,
-                "error": "Code cannot be empty.",
-            }
-        ), 400
-
-    max_code_size = app.config.get("MAX_CODE_SIZE", 64 * 1024)
-    if len(code) > max_code_size:
-        return jsonify(
-            {
-                "success": False,
-                "error": f"Code exceeds maximum allowed size of {max_code_size // 1024} KB.",
-            }
-        ), 400
-
-    language = data.get("language", "python").lower()
-    if language not in ("python", "java"):
-        return jsonify(
-            {
-                "success": False,
-                "error": f"Unsupported language: '{language}'. Supported languages: python, java.",
-            }
-        ), 400
+    data, code, language, err = _validate_code_request()
+    if err is not None:
+        return err
 
     mode = data.get("mode")
     if mode is not None:
@@ -545,10 +525,11 @@ if __name__ == "__main__":
         "false",
     ).lower() == "true"
 
+    host = os.getenv("HOST", "127.0.0.1")
     port = int(os.getenv("PORT", "5000"))
 
     app.run(
-        host="0.0.0.0",
+        host=host,
         port=port,
         debug=debug_mode,
     )
