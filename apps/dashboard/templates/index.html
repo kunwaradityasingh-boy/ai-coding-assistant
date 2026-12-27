@@ -364,7 +364,7 @@ print(x / y)</textarea>
               </div>
               <div id="verificationBox" class="verification-box">
                 <div id="verificationContent" class="empty-placeholder">
-                  Verification runs automatically in an isolated container whenever an automated fix is proposed.
+                  Verification runs automatically in a local managed subprocess whenever an automated fix is proposed.
                 </div>
               </div>
             </div>
@@ -374,23 +374,44 @@ print(x / y)</textarea>
     </main>
 
     <!-- =========================================================
+         NEXT-GEN WORKSPACE, AGENT & TOOLKIT DRAWER
+    ========================================================== -->
+    <section id="nextGenPanel" style="margin: 12px 16px; padding: 14px; border: 1px solid rgba(148,163,184,0.2); border-radius: 10px; background: rgba(15,23,42,0.75); color: #e2e8f0;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <strong style="font-size:13px; letter-spacing:0.4px;">Workspace Intelligence &amp; Developer Toolkit (Docker-Free)</strong>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <input id="ngWorkspacePath" type="text" placeholder="Local repo path (e.g. C:\path\to\repo)" style="padding:5px 8px; min-width:240px; border-radius:6px; border:1px solid #334155; background:#0f172a; color:#e2e8f0; font-size:12px;" />
+          <button id="ngRegisterBtn" type="button" style="padding:5px 10px; border-radius:6px; border:none; background:#0ea5e9; color:#fff; font-size:12px; cursor:pointer;">Register &amp; Index</button>
+          <input id="ngSearchInput" type="text" placeholder="Search repo (FTS5)..." style="padding:5px 8px; min-width:160px; border-radius:6px; border:1px solid #334155; background:#0f172a; color:#e2e8f0; font-size:12px;" />
+          <button id="ngSearchBtn" type="button" style="padding:5px 10px; border-radius:6px; border:1px solid #334155; background:#1e293b; color:#e2e8f0; font-size:12px; cursor:pointer;">Search</button>
+          <button id="ngCapsBtn" type="button" style="padding:5px 10px; border-radius:6px; border:1px solid #334155; background:#1e293b; color:#e2e8f0; font-size:12px; cursor:pointer;">Capabilities</button>
+          <button id="ngModelsBtn" type="button" style="padding:5px 10px; border-radius:6px; border:1px solid #334155; background:#1e293b; color:#e2e8f0; font-size:12px; cursor:pointer;">Models</button>
+          <button id="ngSecScanBtn" type="button" style="padding:5px 10px; border-radius:6px; border:1px solid #334155; background:#1e293b; color:#e2e8f0; font-size:12px; cursor:pointer;">Security Scan</button>
+          <button id="ngQualScanBtn" type="button" style="padding:5px 10px; border-radius:6px; border:1px solid #334155; background:#1e293b; color:#e2e8f0; font-size:12px; cursor:pointer;">Quality Hints</button>
+        </div>
+      </div>
+      <pre id="ngOutput" style="margin:0; padding:10px; max-height:180px; overflow:auto; border-radius:6px; background:#020617; color:#94a3b8; font-size:12px; white-space:pre-wrap;">Ready — register a local workspace or run Capabilities / Models / Security Scan / Quality Hints.</pre>
+    </section>
+
+    <!-- =========================================================
          STATUS FOOTER
     ========================================================== -->
     <footer class="app-footer" role="contentinfo">
       <div class="footer-segment">
-        <span class="footer-label">Dual Engine:</span>
-        <span class="footer-val">Python 3.11 &bull; Java 17 (OpenJDK)</span>
+        <span class="footer-label">Runtime:</span>
+        <span class="footer-val">Docker-Free Local Subprocess &bull; Python 3.11+ &bull; Java JDK 17+</span>
       </div>
       <div class="footer-segment">
-        <span class="footer-label">Security:</span>
-        <span class="footer-val">--network none &bull; --read-only rootfs &bull; non-root UID 1000 &bull; cgroups</span>
+        <span class="footer-label">Guardrails:</span>
+        <span class="footer-val">Python -I -X utf8 &bull; Process-Tree Timeout &bull; 64 KB Cap &bull; Local/Trusted Use Only</span>
       </div>
       <div class="footer-segment">
-        <span class="footer-label">Academic Portfolio Edition</span>
+        <span class="footer-label">Next-Gen Repository-Aware Edition</span>
       </div>
     </footer>
 
-    <!-- Application Script -->
+    <!-- Application Scripts -->
     <script src="{{ url_for('static', filename='js/app.js') }}?v=3.1"></script>
+    <script src="{{ url_for('static', filename='js/workspace_panel.js') }}?v=1.0"></script>
   </body>
 </html>

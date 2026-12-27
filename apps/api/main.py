@@ -522,10 +522,14 @@ def analyze_code():
         ), 500
 
 
+from apps.api.agent_routes import agent_bp  # noqa: E402
 from apps.api.model_routes import models_bp  # noqa: E402
+from apps.api.toolkit_routes import toolkit_bp  # noqa: E402
 from apps.api.workspace_routes import workspace_bp  # noqa: E402
 
+app.register_blueprint(agent_bp)
 app.register_blueprint(models_bp)
+app.register_blueprint(toolkit_bp)
 app.register_blueprint(workspace_bp)
 
 
