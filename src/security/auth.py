@@ -2,10 +2,43 @@
 from __future__ import annotations
 
 import hmac
+import hashlib
 import ipaddress
 import os
 import time
 from typing import Iterable
+
+_REVOKED_TOKEN_DIGESTS: set[str] = set()
+
+
+def _token_digest(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def revoke_token(token: str) -> None:
+    """Revoke a token in-memory by SHA-256 digest (never stores plaintext)."""
+    cleaned = token.strip()
+    if cleaned:
+        _REVOKED_TOKEN_DIGESTS.add(_token_digest(cleaned))
+
+
+def clear_revoked_tokens() -> None:
+    _REVOKED_TOKEN_DIGESTS.clear()
+
+
+def is_token_revoked(token: str) -> bool:
+    digest = _token_digest(token)
+    if digest in _REVOKED_TOKEN_DIGESTS:
+        return True
+    env_revoked = os.getenv("ASSISTANT_REVOKED_TOKENS", "").strip()
+    if env_revoked:
+        for item in env_revoked.split(","):
+            cand = item.strip()
+            if not cand:
+                continue
+            if hmac.compare_digest(cand, token) or hmac.compare_digest(cand, digest):
+                return True
+    return False
 
 
 def is_loopback_host(host: str | None) -> bool:
@@ -66,6 +99,8 @@ def verify_bearer_token(auth_header: str | None) -> bool:
         return False
     provided = auth_header[7:].strip()
     if not provided:
+        return False
+    if is_token_revoked(provided):
         return False
     return hmac.compare_digest(provided, expected)
 

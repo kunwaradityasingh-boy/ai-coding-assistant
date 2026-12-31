@@ -3,7 +3,24 @@ from __future__ import annotations
 
 import fnmatch
 import os
+import stat
 from pathlib import Path
+
+_FILE_ATTRIBUTE_REPARSE_POINT = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x0400)
+
+
+def _is_reparse_point_or_symlink(path: Path) -> bool:
+    """Detect POSIX symlinks and Windows junctions/reparse points."""
+    try:
+        if os.path.islink(path):
+            return True
+        st = os.lstat(path)
+        attrs = getattr(st, "st_file_attributes", 0)
+        if attrs and (attrs & _FILE_ATTRIBUTE_REPARSE_POINT):
+            return True
+    except OSError:
+        return False
+    return False
 
 MAX_INDEX_FILE_BYTES = 256 * 1024  # 256 KB ceiling for low-RAM safety
 
@@ -151,12 +168,12 @@ def resolve_safe_path(root: Path, rel_path: str) -> Path:
     root_resolved = root.resolve()
     candidate = root_resolved / rel_path
 
-    # Explicit symlink check before and after resolve
+    # Explicit symlink / Windows junction (reparse point) check before resolve
     try:
-        if os.path.islink(candidate):
+        if _is_reparse_point_or_symlink(candidate):
             target = candidate.resolve()
             if not target.is_relative_to(root_resolved):
-                raise PathSecurityError("Symlink target escapes workspace root.")
+                raise PathSecurityError("Symlink or junction target escapes workspace root.")
     except OSError as err:
         raise PathSecurityError("Invalid symlink target.") from err
 

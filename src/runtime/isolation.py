@@ -40,8 +40,28 @@ def get_isolation_policy() -> IsolationPolicy:
     )
 
 
+def get_execution_policy_mode() -> str:
+    """Return execution permission mode:
+    - `none` / `analysis_only`: refuse all code execution
+    - `restricted`: local subprocess with policy limits (default)
+    - `approved`: explicitly approved local execution
+    """
+    mode = os.getenv("EXECUTION_POLICY", "restricted").strip().lower()
+    if mode not in ("none", "analysis_only", "restricted", "approved"):
+        return "analysis_only"
+    return mode
+
+
 def check_execution_allowed() -> tuple[bool, str | None]:
-    """Fail closed when strict OS-level sandboxing is required but unavailable."""
+    """Fail closed when execution policy disables execution or strict OS
+    sandboxing is required but unavailable.
+    """
+    mode = get_execution_policy_mode()
+    if mode in ("none", "analysis_only"):
+        return (
+            False,
+            f"Code execution is disabled by EXECUTION_POLICY='{mode}'.",
+        )
     policy = get_isolation_policy()
     if is_strict_sandbox_required() and not policy.os_sandbox_enforced:
         return (

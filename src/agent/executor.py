@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from src.agent.history import rollback_checkpoint
+from src.agent.impact import analyze_change_impact
 from src.agent.patcher import (
     MAX_PATCH_CONTENT_BYTES,
     apply_content_safely,
@@ -97,6 +98,22 @@ class AgentExecutor:
             task = self.store.get_task(task["id"]) or task
 
         return task
+
+    def get_task_impact(self, task_id: int) -> dict[str, Any] | None:
+        task = self.store.get_task(task_id)
+        if task is None:
+            return None
+        paths = [p["rel_path"] for p in task.get("patches", [])]
+        if not paths:
+            for c in task.get("citations", []):
+                if ":" in c:
+                    paths.append(c.split(":", 1)[0])
+        deps = self.db.list_dependencies(task["workspace_id"])
+        return {
+            "task_id": task_id,
+            "workspace_id": task["workspace_id"],
+            **analyze_change_impact(paths, dependency_edges=deps),
+        }
 
     def get_task(self, task_id: int) -> dict[str, Any] | None:
         return self.store.get_task(task_id)

@@ -3,6 +3,7 @@ import re
 import shutil
 import sys
 import time
+import uuid
 from collections import defaultdict
 from pathlib import Path
 
@@ -176,6 +177,22 @@ def _enforce_security_middleware():
         return _check_rate_limit(bucket="api")
 
     return None
+
+
+@app.after_request
+def _apply_security_headers(response):
+    """Attach defensive HTTP security headers and request correlation ID."""
+    req_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex
+    response.headers.setdefault("X-Request-ID", req_id[:64])
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Cache-Control", "no-store")
+    response.headers.setdefault(
+        "Content-Security-Policy",
+        "default-src 'none'; frame-ancestors 'none'",
+    )
+    return response
 
 
 def _validate_code_request():

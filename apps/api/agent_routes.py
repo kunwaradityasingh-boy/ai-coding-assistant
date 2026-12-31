@@ -57,6 +57,14 @@ def get_agent_task(task_id: int):
     return jsonify({"success": True, "task": task})
 
 
+@agent_bp.get("/tasks/<int:task_id>/impact")
+def get_agent_task_impact(task_id: int):
+    impact = _get_executor().get_task_impact(task_id)
+    if impact is None:
+        return jsonify({"success": False, "error": "Task not found."}), 404
+    return jsonify({"success": True, "impact": impact})
+
+
 @agent_bp.post("/patches/<int:patch_id>/approve")
 def approve_agent_patch(patch_id: int):
     try:
