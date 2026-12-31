@@ -125,6 +125,8 @@ Open `http://127.0.0.1:5001/` in your browser.
 ## Documentation
 
 Active operational guides:
+- [Security Policy](SECURITY.md) — Implemented controls, auth/permission env vars & known boundaries.
+- [Threat Model (STRIDE)](docs/THREAT_MODEL.md) — Formal STRIDE threat matrix & prompt-injection boundary.
 - [Deployment Guide](docs/DEPLOYMENT_GUIDE.md) — Local Windows/Linux setup & service startup.
 - [Handover Guide](docs/HANDOVER_GUIDE.md) — Prerequisites, setup, health checks & evaluator checklist.
 - [Environment Configuration Guide](docs/ENVIRONMENT_CONFIGURATION_GUIDE.md) — Env vars, defaults & runtime limits.
@@ -132,7 +134,7 @@ Active operational guides:
 - [REST API Documentation](docs/API_DOCUMENTATION.md) — Endpoint schemas and error codes.
 - [User Guide](docs/USER_GUIDE.md) — Walkthrough of editor, run, review, fix, and tutor.
 
-*(Historical milestone reports under `docs/` such as `FULL_PROJECT_AUDIT_REPORT.md`, `SECURITY_AUDIT_REPORT.md`, and `FINAL_PROJECT_COMPLETION_REPORT.md` describe the earlier Oct 2026 architecture snapshot before the Docker-free migration.)*
+*(Historical milestone reports under `docs/` such as `FULL_PROJECT_AUDIT_REPORT.md`, `SECURITY_AUDIT_REPORT.md`, and `FINAL_PROJECT_COMPLETION_REPORT.md` describe the earlier Oct 2026 architecture snapshot before the Docker-free migration and Phases 1–6.)*
 
 ---
 
@@ -143,27 +145,30 @@ ai-coding-assistant/
 ├── .github/workflows/ci.yml           # CI: flake8 + pytest on Python 3.11
 ├── apps/
 │   ├── api/                           # Flask REST API (Port 5000, default 127.0.0.1)
+│   │   ├── main.py                    # Core routes, auth, rate limit, security headers
+│   │   ├── agent_routes.py            # /api/agent/* tasks, impact, approve, rollback
+│   │   ├── workspace_routes.py        # /api/workspaces/* CRUD, tree, index, FTS5 search
+│   │   ├── model_routes.py            # /api/models/* status, list, complete
+│   │   └── toolkit_routes.py          # /api/toolkit/* security, quality, AI actions, git
 │   └── dashboard/                     # Web IDE Dashboard (Port 5001, default 127.0.0.1)
 ├── src/
+│   ├── agent/                         # Planner, impact analysis, atomic patcher, rollback, store
 │   ├── analysis/                      # Python AST/Flake8 & Java javac evidence builders
 │   ├── fixer/                         # Deterministic targeted patchers (Python & Java)
+│   ├── indexing/                      # SQLite WAL + FTS5 DB, migrations, symbols, graph, RAG retriever
+│   ├── models/                        # Local-first ModelRouter (circuit breaker, retries, eval)
 │   ├── parser/                        # Python AST & Java diagnostic parsers
-│   ├── review/                        # Gemini, Ollama, LocalRule reviewers & ReviewService
-│   ├── runtime/
-│   │   ├── process_utils.py           # Cross-platform Popen, tree kill & bounded stream capture
-│   │   ├── python_runner.py           # Docker-free isolated Python runner (`-I`)
-│   │   ├── java_runner.py             # Docker-free local javac/java runner (`-Xmx128m`)
-│   │   ├── error_parser.py
-│   │   └── java_error_parser.py
+│   ├── review/                        # Legacy dual-mode Gemini/Ollama/Local reviewers
+│   ├── runtime/                       # Docker-free runners, isolation policy, Windows Job Object helper
 │   ├── schemas/                       # CodeEvidence & shared domain schemas
+│   ├── security/                      # Bearer auth, revocation, secret redaction, Level 0-4 permissions
+│   ├── toolkit/                       # Python AST + regex security scan, quality, git info, actions
 │   ├── tutor/                         # Socratic educational tutor
-│   └── verification/                  # Local re-execution fix verifiers
-├── tests/
-│   ├── integration/
-│   │   ├── test_local_runner_live.py  # Docker-free Python runner live tests
-│   │   ├── test_local_java_live.py    # Docker-free Java runner live tests
-│   │   └── test_gemini_*.py           # Opt-in live Gemini API tests
-│   └── test_*.py                      # Automated unit test suite
+│   ├── verification/                  # Local re-execution fix verifiers
+│   └── workspace/                     # Root allowlist, path/reparse-point/.git guards, gitignore
+├── tests/                             # Automated unit & security regression tests
+├── run.ps1                            # One-command Windows launcher
+├── SECURITY.md                        # Implemented security controls & limits
 ├── requirements.txt                   # Runtime dependencies (platform-marked gunicorn)
 ├── requirements-dev.txt               # Dev/test dependencies (pytest, flake8)
 ├── pyproject.toml

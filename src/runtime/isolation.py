@@ -9,12 +9,15 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
+from src.runtime.windows_job import is_windows_job_object_available
+
 
 @dataclass(frozen=True)
 class IsolationPolicy:
     """Limits applied to local code execution backends."""
     backend_name: str = "local-subprocess"
     os_sandbox_enforced: bool = False
+    job_object_available: bool = False
     max_memory_mb: int = 128
     max_timeout_seconds: int = 10
     max_output_bytes: int = 64 * 1024
@@ -33,6 +36,7 @@ def get_isolation_policy() -> IsolationPolicy:
     return IsolationPolicy(
         backend_name="local-subprocess",
         os_sandbox_enforced=False,
+        job_object_available=is_windows_job_object_available(),
         max_memory_mb=int(os.getenv("EXEC_MAX_MEMORY_MB", "128")),
         max_timeout_seconds=int(os.getenv("EXEC_MAX_TIMEOUT_SECONDS", "10")),
         max_output_bytes=64 * 1024,

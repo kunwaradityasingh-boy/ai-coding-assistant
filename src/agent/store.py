@@ -201,6 +201,16 @@ class AgentStore:
             )
             return cur.rowcount == 1
 
+    def recover_stuck_applying_patches(self) -> int:
+        """Reset any patch left in 'applying' after an interrupted process restart."""
+        with self.db.connect() as conn:
+            cur = conn.execute(
+                "UPDATE patch_proposals SET status = 'pending_approval', updated_at = ? "
+                "WHERE status = 'applying'",
+                (_utc_now(),),
+            )
+            return int(cur.rowcount or 0)
+
     def create_checkpoint(
         self,
         *,

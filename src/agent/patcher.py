@@ -5,6 +5,7 @@ import difflib
 import hashlib
 import os
 import tempfile
+import time
 from pathlib import Path
 
 from src.workspace.path_guard import resolve_safe_path
@@ -61,7 +62,18 @@ def apply_content_safely(root: Path, rel_path: str, content: str) -> Path:
             fh.write(content)
             fh.flush()
             os.fsync(fh.fileno())
-        os.replace(tmp_name, target)
+        last_err: PermissionError | None = None
+        for attempt in range(4):
+            try:
+                os.replace(tmp_name, target)
+                last_err = None
+                break
+            except PermissionError as err:
+                last_err = err
+                if attempt < 3:
+                    time.sleep(0.05 * (attempt + 1))
+        if last_err is not None:
+            raise last_err
     except Exception:
         try:
             if os.path.exists(tmp_name):

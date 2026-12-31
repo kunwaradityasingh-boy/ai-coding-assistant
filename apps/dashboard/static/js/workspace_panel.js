@@ -13,8 +13,19 @@
   }
 
   async function req(path, options) {
+    const opts = Object.assign({}, options || {});
+    const headers = Object.assign({}, opts.headers || {});
     try {
-      const resp = await fetch(`${API}${path}`, options);
+      const token = (typeof localStorage !== "undefined" && localStorage.getItem("assistant_api_token")) || "";
+      if (token && !headers.Authorization) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+    } catch (_err) {
+      // Ignore storage access errors in restricted contexts
+    }
+    opts.headers = headers;
+    try {
+      const resp = await fetch(`${API}${path}`, opts);
       return await resp.json();
     } catch (err) {
       return { success: false, error: String(err) };

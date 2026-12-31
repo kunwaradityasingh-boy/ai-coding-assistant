@@ -1,6 +1,7 @@
-"""Pure-stdlib static security scanner returning exact line-level findings."""
+"""Pure-stdlib static security scanner (Python AST + cross-language regex rules)."""
 from __future__ import annotations
 
+import ast
 import re
 from typing import Any
 
@@ -15,14 +16,88 @@ _RULES: list[tuple[str, str, str, str]] = [
 ]
 
 
+def _scan_python_ast(code: str) -> list[dict[str, Any]]:
+    """Detect multi-line unsafe Python calls accurately via stdlib AST."""
+    findings: list[dict[str, Any]] = []
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return findings
+
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        lineno = int(getattr(node, "lineno", 1))
+        func = node.func
+
+        if isinstance(func, ast.Name) and func.id in ("eval", "exec"):
+            findings.append(
+                {
+                    "line": lineno,
+                    "severity": "HIGH",
+                    "category": "code_execution",
+                    "message": f"Avoid dynamic {func.id}() on untrusted input.",
+                }
+            )
+        elif isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name):
+            owner, attr = func.value.id, func.attr
+            if owner == "subprocess" and attr in ("run", "Popen", "call", "check_output", "check_call"):
+                for kw in node.keywords:
+                    if kw.arg == "shell" and isinstance(kw.value, ast.Constant) and kw.value.value is True:
+                        findings.append(
+                            {
+                                "line": lineno,
+                                "severity": "HIGH",
+                                "category": "command_injection",
+                                "message": "Avoid subprocess with shell=True; pass an argument list instead.",
+                            }
+                        )
+            elif owner == "pickle" and attr in ("load", "loads"):
+                findings.append(
+                    {
+                        "line": lineno,
+                        "severity": "HIGH",
+                        "category": "unsafe_deserialization",
+                        "message": "Untrusted pickle deserialization can execute arbitrary code.",
+                    }
+                )
+            elif owner == "yaml" and attr == "load":
+                has_safe = any(
+                    kw.arg == "Loader" and isinstance(kw.value, ast.Attribute) and kw.value.attr == "SafeLoader"
+                    for kw in node.keywords
+                )
+                if not has_safe:
+                    findings.append(
+                        {
+                            "line": lineno,
+                            "severity": "MEDIUM",
+                            "category": "unsafe_yaml",
+                            "message": "Use yaml.safe_load() or Loader=SafeLoader instead of yaml.load().",
+                        }
+                    )
+    return findings
+
+
 def scan_security(code: str, language: str = "python") -> dict[str, Any]:
     findings: list[dict[str, Any]] = []
+    seen: set[tuple[int, str]] = set()
+
+    if language.lower() == "python":
+        for item in _scan_python_ast(code):
+            key = (item["line"], item["category"])
+            if key not in seen:
+                seen.add(key)
+                findings.append(item)
+
     for line_no, line in enumerate(code.splitlines(), start=1):
         stripped = line.strip()
         if stripped.startswith("#") or stripped.startswith("//"):
             continue
         for severity, category, pattern, message in _RULES:
+            if (line_no, category) in seen:
+                continue
             if re.search(pattern, line):
+                seen.add((line_no, category))
                 findings.append(
                     {
                         "line": line_no,
@@ -31,6 +106,8 @@ def scan_security(code: str, language: str = "python") -> dict[str, Any]:
                         "message": message,
                     }
                 )
+
+    findings.sort(key=lambda f: (f["line"], f["severity"]))
     return {
         "language": language,
         "count": len(findings),

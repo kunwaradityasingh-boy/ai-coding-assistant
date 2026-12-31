@@ -28,6 +28,7 @@ from src.security.auth import (  # noqa: E402
     is_workspace_authorized,
     verify_bearer_token,
 )
+from src.security.permissions import AutonomyLevel, evaluate_permission  # noqa: E402
 from src.security.redaction import redact_secrets  # noqa: E402
 from src.tutor.local_tutor import LocalTutor  # noqa: E402
 from src.verification.java_verifier import JavaVerifier  # noqa: E402
@@ -169,12 +170,47 @@ def _enforce_security_middleware():
 
     # Route-specific rate limiting for expensive endpoints
     if path.startswith("/api/models/complete") or path.startswith("/api/agent/tasks"):
-        return _check_rate_limit(
+        rl_err = _check_rate_limit(
             bucket="ai_heavy",
             limit_override=app.config.get("AI_RATE_LIMIT_PER_MINUTE", 20),
         )
-    if path.startswith("/api/"):
-        return _check_rate_limit(bucket="api")
+        if rl_err is not None:
+            return rl_err
+    elif path.startswith("/api/"):
+        rl_err = _check_rate_limit(bucket="api")
+        if rl_err is not None:
+            return rl_err
+
+    # Centralized Level 0-4 permission gate for execution/modification routes
+    raw_max_level = os.getenv("ASSISTANT_MAX_AUTO_LEVEL", "3").strip()
+    try:
+        max_auto_level = AutonomyLevel(max(0, min(int(raw_max_level), 4)))
+    except ValueError:
+        max_auto_level = AutonomyLevel.PROPOSAL
+    explicit_confirm = request.headers.get("X-Confirm-Action", "").strip().lower() in ("1", "true", "yes")
+
+    action_name: str | None = None
+    if path == "/run" and request.method == "POST":
+        action_name = "code.execute"
+    elif path.endswith("/approve") and path.startswith("/api/agent/patches/"):
+        action_name = "patch.approve"
+    elif path.endswith("/rollback") and path.startswith("/api/agent/checkpoints/"):
+        action_name = "patch.approve"
+
+    if action_name is not None:
+        decision = evaluate_permission(
+            action_name,
+            max_auto_level=max_auto_level,
+            explicitly_approved=explicit_confirm,
+        )
+        if not decision.allowed:
+            return jsonify(
+                {
+                    "success": False,
+                    "error": decision.reason,
+                    "required_level": int(decision.required_level),
+                }
+            ), 403
 
     return None
 

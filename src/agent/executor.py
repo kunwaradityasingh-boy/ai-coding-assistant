@@ -32,6 +32,7 @@ class AgentExecutor:
     ):
         self.db = db or IndexDB()
         self.store = AgentStore(self.db)
+        self.store.recover_stuck_applying_patches()
         self.retriever = RepositoryRetriever(self.db)
         self.router = router or ModelRouter()
 
@@ -194,6 +195,33 @@ class AgentExecutor:
             raise KeyError(f"Checkpoint {checkpoint_id} not found.")
         root = self._get_workspace_root(cp["workspace_id"])
         return rollback_checkpoint(self.store, root, checkpoint_id)
+
+    def rollback_task(self, task_id: int) -> dict[str, Any]:
+        """Roll back all active checkpoints created by a task in reverse order."""
+        task = self.store.get_task(task_id)
+        if task is None:
+            raise KeyError(f"Task {task_id} not found.")
+        root = self._get_workspace_root(task["workspace_id"])
+        checkpoint_ids = [
+            p["checkpoint_id"]
+            for p in reversed(task.get("patches", []))
+            if p.get("checkpoint_id") is not None and p.get("status") == "applied"
+        ]
+        results: list[dict[str, Any]] = []
+        conflicts: list[dict[str, Any]] = []
+        for cp_id in checkpoint_ids:
+            try:
+                results.append(rollback_checkpoint(self.store, root, cp_id))
+            except ValueError as err:
+                conflicts.append({"checkpoint_id": cp_id, "error": str(err)})
+        if results and not conflicts:
+            self.store.update_task_status(task_id, "rolled_back")
+        return {
+            "task_id": task_id,
+            "rolled_back": results,
+            "conflicts": conflicts,
+            "status": "rolled_back" if (results and not conflicts) else "partial_conflict",
+        }
 
     def list_history(self, workspace_id: int) -> list[dict[str, Any]]:
         self._get_workspace_root(workspace_id)

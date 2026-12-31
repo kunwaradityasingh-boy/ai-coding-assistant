@@ -102,6 +102,18 @@ def rollback_agent_checkpoint(checkpoint_id: int):
         return jsonify({"success": False, "error": redact_secrets(str(err))}), 409
 
 
+@agent_bp.post("/tasks/<int:task_id>/rollback")
+def rollback_agent_task(task_id: int):
+    try:
+        res = _get_executor().rollback_task(task_id)
+        code = 200 if not res["conflicts"] else 409
+        return jsonify({"success": not res["conflicts"], **res}), code
+    except KeyError:
+        return jsonify({"success": False, "error": "Task not found."}), 404
+    except PathSecurityError as err:
+        return jsonify({"success": False, "error": redact_secrets(str(err))}), 403
+
+
 @agent_bp.get("/workspaces/<int:workspace_id>/history")
 def get_workspace_history(workspace_id: int):
     try:

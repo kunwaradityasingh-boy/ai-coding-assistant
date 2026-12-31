@@ -5,6 +5,7 @@ import re
 from typing import Any
 
 from src.indexing.db import IndexDB
+from src.security.redaction import redact_secrets
 
 DEFAULT_LIMIT = 6
 DEFAULT_CONTEXT_CHARS = 8192
@@ -63,7 +64,7 @@ class RepositoryRetriever:
                     "end_line": end,
                     "citation": f"{rel}:{start}-{end}",
                     "score": round(float(r["score"]), 4),
-                    "snippet": r["content"],
+                    "snippet": redact_secrets(r["content"]),
                 }
             )
         return results
