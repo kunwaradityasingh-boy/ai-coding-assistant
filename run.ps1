@@ -1,4 +1,4 @@
-"""One-command Windows launcher for AI Coding Assistant (100% Docker-free)."""
+# One-command Windows launcher for AI Coding Assistant (100% Docker-free).
 param(
     [string]$BindHost = "127.0.0.1",
     [int]$ApiPort = 5000,
