@@ -78,22 +78,33 @@ def _scan_python_ast(code: str) -> list[dict[str, Any]]:
     return findings
 
 
+_JS_TS_RULES: list[tuple[str, str, str, str]] = [
+    ("HIGH", "xss_sink", r"\.innerHTML\s*=", "Assigning innerHTML can introduce DOM XSS; prefer textContent."),
+    ("HIGH", "xss_sink", r"dangerouslySetInnerHTML", "Avoid dangerouslySetInnerHTML with untrusted data."),
+    ("HIGH", "xss_sink", r"\bdocument\.write\s*\(", "Avoid document.write(); use safe DOM construction."),
+    ("HIGH", "code_execution", r"\bnew\s+Function\s*\(", "Avoid dynamic Function() constructor on untrusted input."),
+]
+
+
 def scan_security(code: str, language: str = "python") -> dict[str, Any]:
     findings: list[dict[str, Any]] = []
     seen: set[tuple[int, str]] = set()
+    lang = language.lower()
 
-    if language.lower() == "python":
+    if lang == "python":
         for item in _scan_python_ast(code):
             key = (item["line"], item["category"])
             if key not in seen:
                 seen.add(key)
                 findings.append(item)
 
+    active_rules = _RULES + (_JS_TS_RULES if lang in ("javascript", "typescript", "js", "ts") else [])
+
     for line_no, line in enumerate(code.splitlines(), start=1):
         stripped = line.strip()
         if stripped.startswith("#") or stripped.startswith("//"):
             continue
-        for severity, category, pattern, message in _RULES:
+        for severity, category, pattern, message in active_rules:
             if (line_no, category) in seen:
                 continue
             if re.search(pattern, line):

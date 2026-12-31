@@ -15,6 +15,7 @@ from src.agent.patcher import (
 )
 from src.agent.planner import build_bounded_plan
 from src.agent.store import AgentStore
+from src.agent.test_runner import run_selected_tests
 from src.indexing.db import IndexDB
 from src.indexing.retriever import RepositoryRetriever
 from src.models.router import ModelRouter
@@ -226,3 +227,16 @@ class AgentExecutor:
     def list_history(self, workspace_id: int) -> list[dict[str, Any]]:
         self._get_workspace_root(workspace_id)
         return self.store.list_history(workspace_id)
+
+    def verify_task(self, task_id: int, *, timeout: int = 30) -> dict[str, Any]:
+        """Run impact-selected pytest files strictly inside the task workspace."""
+        impact = self.get_task_impact(task_id)
+        if impact is None:
+            raise KeyError(f"Task {task_id} not found.")
+        root = self._get_workspace_root(impact["workspace_id"])
+        result = run_selected_tests(root, impact["tests_required"], timeout=timeout)
+        return {
+            "task_id": task_id,
+            "workspace_id": impact["workspace_id"],
+            **result,
+        }

@@ -65,6 +65,17 @@ def get_agent_task_impact(task_id: int):
     return jsonify({"success": True, "impact": impact})
 
 
+@agent_bp.post("/tasks/<int:task_id>/verify")
+def verify_agent_task(task_id: int):
+    try:
+        res = _get_executor().verify_task(task_id)
+        return jsonify({"success": res["success"], **res})
+    except KeyError:
+        return jsonify({"success": False, "error": "Task not found."}), 404
+    except PathSecurityError as err:
+        return jsonify({"success": False, "error": redact_secrets(str(err))}), 403
+
+
 @agent_bp.post("/patches/<int:patch_id>/approve")
 def approve_agent_patch(patch_id: int):
     try:

@@ -94,4 +94,32 @@
       }));
     });
   }
+
+  const saveTokenBtn = document.getElementById("ngSaveTokenBtn");
+  if (saveTokenBtn) {
+    saveTokenBtn.addEventListener("click", () => {
+      const tokenEl = document.getElementById("ngApiTokenInput");
+      const val = (tokenEl?.value || "").trim();
+      if (!val) return show("Token", { error: "Enter a Bearer token first." });
+      try {
+        localStorage.setItem("assistant_api_token", val);
+        if (tokenEl) tokenEl.value = "";
+        show("Token Saved", { configured: true });
+      } catch (err) {
+        show("Token Error", { error: String(err) });
+      }
+    });
+  }
+
+  const clearTokenBtn = document.getElementById("ngClearTokenBtn");
+  if (clearTokenBtn) {
+    clearTokenBtn.addEventListener("click", () => {
+      try {
+        localStorage.removeItem("assistant_api_token");
+        show("Token Cleared", { configured: false });
+      } catch (err) {
+        show("Token Error", { error: String(err) });
+      }
+    });
+  }
 })();
