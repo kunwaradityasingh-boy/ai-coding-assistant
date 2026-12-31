@@ -16,6 +16,12 @@ import subprocess
 import threading
 from typing import Mapping, Sequence
 
+from src.runtime.windows_job import (
+    assign_process_to_job,
+    close_job_object,
+    create_limited_job_object,
+)
+
 MAX_OUTPUT_CHARS = 64 * 1024
 _READ_CHUNK_CHARS = 4096
 _TRUNCATION_MARKER = "\n... [output truncated]"
@@ -103,6 +109,8 @@ def run_managed_process(
     cwd: str,
     env: Mapping[str, str],
     max_output_chars: int = MAX_OUTPUT_CHARS,
+    max_memory_mb: int = 512,
+    max_processes: int = 16,
 ) -> tuple[int | None, str, str, bool]:
     """Run a command list without shell interpolation, returning:
     `(return_code, stdout, stderr, timed_out)`.
@@ -122,7 +130,13 @@ def run_managed_process(
     else:
         popen_kwargs["start_new_session"] = True
 
+    job_handle = create_limited_job_object(
+        max_memory_mb=max_memory_mb,
+        max_processes=max_processes,
+    )
     proc = subprocess.Popen(list(cmd), **popen_kwargs)
+    if job_handle is not None:
+        assign_process_to_job(job_handle, proc.pid)
 
     stdout_chunks: list[str] = []
     stderr_chunks: list[str] = []
@@ -152,6 +166,8 @@ def run_managed_process(
     finally:
         t_out.join(timeout=2)
         t_err.join(timeout=2)
+        if job_handle is not None:
+            close_job_object(job_handle)
 
     stdout_text = "".join(stdout_chunks)
     if stdout_state["truncated"]:

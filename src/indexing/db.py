@@ -64,6 +64,22 @@ class IndexDB:
             ).fetchone()
             return int(row["v"]) if row and row["v"] is not None else 0
 
+    def revoke_token_digest(self, token_digest: str) -> None:
+        """Persist a revoked token SHA-256 digest across restarts."""
+        with self.connect() as conn:
+            conn.execute(
+                "INSERT OR IGNORE INTO revoked_tokens (token_digest, revoked_at) VALUES (?, ?)",
+                (token_digest, _utc_now()),
+            )
+
+    def is_token_digest_revoked(self, token_digest: str) -> bool:
+        with self.connect() as conn:
+            row = conn.execute(
+                "SELECT 1 FROM revoked_tokens WHERE token_digest = ?",
+                (token_digest,),
+            ).fetchone()
+            return row is not None
+
     @contextmanager
     def connect(self) -> Iterator[sqlite3.Connection]:
         conn = sqlite3.connect(str(self.db_path), timeout=15.0)
@@ -87,6 +103,11 @@ class IndexDB:
                 CREATE TABLE IF NOT EXISTS schema_migrations (
                     version INTEGER PRIMARY KEY,
                     applied_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS revoked_tokens (
+                    token_digest TEXT PRIMARY KEY,
+                    revoked_at TEXT NOT NULL
                 );
 
                 CREATE TABLE IF NOT EXISTS workspaces (

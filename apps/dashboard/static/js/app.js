@@ -294,10 +294,23 @@ async function runCode() {
 
   consoleOutput.innerHTML = `<span class="terminal-muted">Executing in ${escapeHtml(language.toUpperCase())} local subprocess runtime (not OS-sandboxed)...</span>\n`;
 
+  function buildAuthHeaders(extra = {}) {
+    const headers = Object.assign({ "Content-Type": "application/json" }, extra);
+    try {
+      const token = (typeof localStorage !== "undefined" && localStorage.getItem("assistant_api_token")) || "";
+      if (token && !headers.Authorization) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+    } catch (_err) {
+      // Ignore storage access errors in restricted contexts
+    }
+    return headers;
+  }
+
   try {
     const response = await fetch(RUN_API_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: buildAuthHeaders(),
       body: JSON.stringify({ code, language })
     });
 
@@ -376,9 +389,17 @@ async function analyzeCode() {
   loading.classList.add("loading");
 
   try {
+    let token = "";
+    try {
+      token = (typeof localStorage !== "undefined" && localStorage.getItem("assistant_api_token")) || "";
+    } catch (_err) {
+      token = "";
+    }
+    const headers = { "Content-Type": "application/json" };
+    if (token) headers.Authorization = `Bearer ${token}`;
     const response = await fetch(API_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({ code, language, mode })
     });
 
@@ -668,7 +689,10 @@ async function checkHealth() {
     const response = await fetch(`${API_BASE}/health`);
     if (!response.ok) throw new Error("Health check returned non-200");
     const data = await response.json();
-    const isSandboxAvailable = data.docker_sandbox && data.docker_sandbox.available === true;
+    const execRt = data.execution_runtime || {};
+    const isSandboxAvailable = Boolean(
+      execRt.python_available || execRt.java_available || (data.docker_sandbox && data.docker_sandbox.available === true)
+    );
 
     if (sandboxStatusPill && sandboxDot && sandboxStatusText) {
       if (isSandboxAvailable) {

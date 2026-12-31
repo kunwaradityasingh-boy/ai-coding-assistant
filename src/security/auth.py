@@ -9,6 +9,13 @@ import time
 from typing import Iterable
 
 _REVOKED_TOKEN_DIGESTS: set[str] = set()
+_REVOCATION_STORE = None
+
+
+def configure_revocation_store(store) -> None:
+    """Attach an optional persistent store exposing revoke_token_digest / is_token_digest_revoked."""
+    global _REVOCATION_STORE
+    _REVOCATION_STORE = store
 
 
 def _token_digest(token: str) -> str:
@@ -16,10 +23,13 @@ def _token_digest(token: str) -> str:
 
 
 def revoke_token(token: str) -> None:
-    """Revoke a token in-memory by SHA-256 digest (never stores plaintext)."""
+    """Revoke a token by SHA-256 digest (in-memory and persistent store if attached)."""
     cleaned = token.strip()
     if cleaned:
-        _REVOKED_TOKEN_DIGESTS.add(_token_digest(cleaned))
+        digest = _token_digest(cleaned)
+        _REVOKED_TOKEN_DIGESTS.add(digest)
+        if _REVOCATION_STORE is not None:
+            _REVOCATION_STORE.revoke_token_digest(digest)
 
 
 def clear_revoked_tokens() -> None:
@@ -29,6 +39,8 @@ def clear_revoked_tokens() -> None:
 def is_token_revoked(token: str) -> bool:
     digest = _token_digest(token)
     if digest in _REVOKED_TOKEN_DIGESTS:
+        return True
+    if _REVOCATION_STORE is not None and _REVOCATION_STORE.is_token_digest_revoked(digest):
         return True
     env_revoked = os.getenv("ASSISTANT_REVOKED_TOKENS", "").strip()
     if env_revoked:
