@@ -1,9 +1,13 @@
 """Bounded task planner with prompt-injection boundary and offline fallback."""
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from src.models.router import ModelRouter
+from src.security.redaction import redact_secrets
+
+logger = logging.getLogger(__name__)
 
 MAX_STEPS = 6
 
@@ -84,7 +88,10 @@ def build_bounded_plan(
                     )
             if bounded:
                 return bounded
-    except Exception:
-        pass
+    except Exception as err:
+        logger.warning(
+            "Planner model call failed; falling back to deterministic plan: %s",
+            redact_secrets(str(err)),
+        )
 
     return _deterministic_plan(request_text, citations)

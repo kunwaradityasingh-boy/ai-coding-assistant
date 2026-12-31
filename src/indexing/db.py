@@ -1,13 +1,18 @@
 """SQLite + FTS5 persistence for repository intelligence (stdlib only)."""
 from __future__ import annotations
 
+import logging
+import os
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
+logger = logging.getLogger(__name__)
+
 DEFAULT_DB_PATH = Path(".assistant_data") / "assistant.db"
+SCHEMA_VERSION = 2
 
 
 def _utc_now() -> str:
@@ -21,11 +26,49 @@ class IndexDB:
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_schema()
+        self._harden_permissions()
+
+    def _harden_permissions(self) -> None:
+        """Restrict DB file permissions to owner where supported (POSIX)."""
+        if os.name == "nt":
+            return
+        try:
+            if self.db_path.exists():
+                os.chmod(self.db_path, 0o600)
+        except OSError as err:
+            logger.debug("Could not tighten permissions on %s: %s", self.db_path, err)
+
+    def integrity_check(self) -> tuple[bool, str]:
+        """Run SQLite PRAGMA integrity_check and return (is_ok, detail)."""
+        with self.connect() as conn:
+            row = conn.execute("PRAGMA integrity_check;").fetchone()
+            detail = str(row[0]) if row else "unknown"
+            return detail.lower() == "ok", detail
+
+    def backup_to(self, backup_path: str | Path) -> Path:
+        """Create a consistent SQLite backup using the online backup API."""
+        dest = Path(backup_path)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with self.connect() as src:
+            dst = sqlite3.connect(str(dest))
+            try:
+                src.backup(dst)
+            finally:
+                dst.close()
+        return dest
+
+    def get_schema_version(self) -> int:
+        with self.connect() as conn:
+            row = conn.execute(
+                "SELECT MAX(version) AS v FROM schema_migrations"
+            ).fetchone()
+            return int(row["v"]) if row and row["v"] is not None else 0
 
     @contextmanager
     def connect(self) -> Iterator[sqlite3.Connection]:
         conn = sqlite3.connect(str(self.db_path), timeout=15.0)
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA busy_timeout = 15000;")
         conn.execute("PRAGMA foreign_keys = ON;")
         conn.execute("PRAGMA journal_mode = WAL;")
         try:
@@ -41,6 +84,11 @@ class IndexDB:
         with self.connect() as conn:
             conn.executescript(
                 """
+                CREATE TABLE IF NOT EXISTS schema_migrations (
+                    version INTEGER PRIMARY KEY,
+                    applied_at TEXT NOT NULL
+                );
+
                 CREATE TABLE IF NOT EXISTS workspaces (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     name TEXT NOT NULL,
@@ -98,6 +146,10 @@ class IndexDB:
                 CREATE INDEX IF NOT EXISTS idx_symbols_ws_path ON symbols(workspace_id, rel_path);
                 CREATE INDEX IF NOT EXISTS idx_deps_ws ON dependencies(workspace_id);
                 """
+            )
+            conn.execute(
+                "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (?, ?)",
+                (SCHEMA_VERSION, _utc_now()),
             )
 
     # ------------------------------------------------------------------

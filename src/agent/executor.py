@@ -6,9 +6,11 @@ from typing import Any
 
 from src.agent.history import rollback_checkpoint
 from src.agent.patcher import (
+    MAX_PATCH_CONTENT_BYTES,
     apply_content_safely,
     build_unified_diff,
     read_target_snapshot,
+    sha256_text,
 )
 from src.agent.planner import build_bounded_plan
 from src.agent.store import AgentStore
@@ -74,6 +76,12 @@ class AgentExecutor:
             for edit in proposed_edits[:6]:
                 rel_path = edit.get("rel_path", "")
                 new_content = edit.get("proposed_content", "")
+                if not isinstance(new_content, str):
+                    raise ValueError("proposed_content must be a string.")
+                if len(new_content.encode("utf-8")) > MAX_PATCH_CONTENT_BYTES:
+                    raise ValueError(
+                        f"Patch content exceeds maximum allowed size of {MAX_PATCH_CONTENT_BYTES // 1024} KB."
+                    )
                 rationale = edit.get("rationale", "Proposed edit.")
                 _, _, old_content, old_sha = read_target_snapshot(root, rel_path)
                 diff = build_unified_diff(rel_path, old_content, new_content)
@@ -94,35 +102,63 @@ class AgentExecutor:
         return self.store.get_task(task_id)
 
     def approve_patch(self, patch_id: int) -> dict[str, Any]:
-        """Create a recoverable checkpoint and apply a single approved patch."""
+        """Atomically verify hash integrity, create a checkpoint, and apply an approved patch."""
         patch = self.store.get_patch(patch_id)
         if patch is None:
             raise KeyError(f"Patch {patch_id} not found.")
         if patch["status"] != "pending_approval":
             raise ValueError(f"Patch {patch_id} is '{patch['status']}', not pending_approval.")
 
-        root = self._get_workspace_root(patch["workspace_id"])
-        _, existed, old_content, old_sha = read_target_snapshot(root, patch["rel_path"])
+        # Atomic CAS claim prevents duplicate/concurrent approvals
+        if not self.store.claim_patch_for_approval(patch_id):
+            raise ValueError(f"Patch {patch_id} is already being processed or decided.")
 
-        checkpoint = self.store.create_checkpoint(
-            workspace_id=patch["workspace_id"],
-            patch_id=patch_id,
-            rel_path=patch["rel_path"],
-            existed=existed,
-            original_sha256=old_sha,
-            original_content=old_content if existed else None,
-        )
+        try:
+            root = self._get_workspace_root(patch["workspace_id"])
+            _, existed, old_content, old_sha = read_target_snapshot(root, patch["rel_path"])
 
-        apply_content_safely(root, patch["rel_path"], patch["proposed_content"])
-        self.store.update_patch_status(patch_id, "applied", checkpoint_id=checkpoint["id"])
-        self.store.update_task_status(patch["task_id"], "applied")
+            # Stale patch detection: file must match proposal snapshot exactly
+            if old_sha != patch["original_sha256"]:
+                self.store.update_patch_status(patch_id, "stale")
+                raise ValueError(
+                    f"Patch {patch_id} is stale: '{patch['rel_path']}' changed since proposal. "
+                    "Please generate a new patch proposal."
+                )
 
-        return {
-            "patch_id": patch_id,
-            "checkpoint_id": checkpoint["id"],
-            "rel_path": patch["rel_path"],
-            "status": "applied",
-        }
+            post_sha = sha256_text(patch["proposed_content"])
+            checkpoint = self.store.create_checkpoint(
+                workspace_id=patch["workspace_id"],
+                patch_id=patch_id,
+                rel_path=patch["rel_path"],
+                existed=existed,
+                original_sha256=old_sha,
+                post_sha256=post_sha,
+                original_content=old_content if existed else None,
+            )
+
+            apply_content_safely(root, patch["rel_path"], patch["proposed_content"])
+            self.store.update_patch_status(patch_id, "applied", checkpoint_id=checkpoint["id"])
+
+            # Update task status accurately when multiple patches exist
+            task = self.store.get_task(patch["task_id"])
+            if task and all(p["status"] == "applied" for p in task.get("patches", [])):
+                self.store.update_task_status(patch["task_id"], "applied")
+            elif task:
+                self.store.update_task_status(patch["task_id"], "partially_applied")
+
+            return {
+                "patch_id": patch_id,
+                "checkpoint_id": checkpoint["id"],
+                "rel_path": patch["rel_path"],
+                "post_sha256": post_sha,
+                "status": "applied",
+            }
+        except Exception:
+            # Release claim back to pending_approval only if still 'applying'
+            current = self.store.get_patch(patch_id)
+            if current and current["status"] == "applying":
+                self.store.update_patch_status(patch_id, "pending_approval")
+            raise
 
     def reject_patch(self, patch_id: int) -> dict[str, Any]:
         patch = self.store.get_patch(patch_id)

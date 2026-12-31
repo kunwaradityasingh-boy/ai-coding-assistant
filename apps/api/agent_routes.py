@@ -6,6 +6,7 @@ from flask import Blueprint, current_app, jsonify, request
 from src.agent.executor import AgentExecutor
 from src.indexing.db import IndexDB
 from src.models.router import ModelRouter
+from src.security.redaction import redact_secrets
 from src.workspace.path_guard import PathSecurityError
 
 agent_bp = Blueprint("agent", __name__, url_prefix="/api/agent")
@@ -43,9 +44,9 @@ def create_agent_task():
     except KeyError:
         return jsonify({"success": False, "error": "Workspace not found."}), 404
     except PathSecurityError as err:
-        return jsonify({"success": False, "error": str(err)}), 403
+        return jsonify({"success": False, "error": redact_secrets(str(err))}), 403
     except ValueError as err:
-        return jsonify({"success": False, "error": str(err)}), 400
+        return jsonify({"success": False, "error": redact_secrets(str(err))}), 400
 
 
 @agent_bp.get("/tasks/<int:task_id>")
@@ -64,9 +65,9 @@ def approve_agent_patch(patch_id: int):
     except KeyError:
         return jsonify({"success": False, "error": "Patch not found."}), 404
     except PathSecurityError as err:
-        return jsonify({"success": False, "error": str(err)}), 403
+        return jsonify({"success": False, "error": redact_secrets(str(err))}), 403
     except ValueError as err:
-        return jsonify({"success": False, "error": str(err)}), 409
+        return jsonify({"success": False, "error": redact_secrets(str(err))}), 409
 
 
 @agent_bp.post("/patches/<int:patch_id>/reject")
@@ -88,9 +89,9 @@ def rollback_agent_checkpoint(checkpoint_id: int):
     except KeyError:
         return jsonify({"success": False, "error": "Checkpoint not found."}), 404
     except PathSecurityError as err:
-        return jsonify({"success": False, "error": str(err)}), 403
+        return jsonify({"success": False, "error": redact_secrets(str(err))}), 403
     except ValueError as err:
-        return jsonify({"success": False, "error": str(err)}), 409
+        return jsonify({"success": False, "error": redact_secrets(str(err))}), 409
 
 
 @agent_bp.get("/workspaces/<int:workspace_id>/history")

@@ -82,8 +82,32 @@ EXTENSION_TO_LANGUAGE = {
 }
 
 
+WINDOWS_RESERVED_NAMES = frozenset({
+    "con", "prn", "aux", "nul",
+    *(f"com{i}" for i in range(1, 10)),
+    *(f"lpt{i}" for i in range(1, 10)),
+})
+
+PROTECTED_DIR_SEGMENTS = frozenset({".git"})
+
+
 class PathSecurityError(ValueError):
     """Raised when a path escapes the workspace or targets a denied file."""
+
+
+def _has_protected_segment(rel_path: str) -> str | None:
+    """Return offending segment if path targets `.git` internals or reserved Windows names."""
+    normalized = rel_path.replace("\\", "/")
+    for segment in normalized.split("/"):
+        if not segment or segment in (".", ".."):
+            continue
+        low = segment.lower()
+        if low in PROTECTED_DIR_SEGMENTS:
+            return segment
+        stem = low.split(".", 1)[0]
+        if stem in WINDOWS_RESERVED_NAMES:
+            return segment
+    return None
 
 
 def is_secret_filename(name: str) -> bool:
@@ -117,6 +141,13 @@ def resolve_safe_path(root: Path, rel_path: str) -> Path:
     if cleaned.startswith("/") or (len(cleaned) >= 2 and cleaned[1] == ":"):
         raise PathSecurityError("Absolute paths are not allowed.")
 
+    if "\x00" in rel_path:
+        raise PathSecurityError("Null bytes are not allowed in paths.")
+
+    protected = _has_protected_segment(cleaned)
+    if protected is not None:
+        raise PathSecurityError(f"Access to protected path segment '{protected}' is denied.")
+
     root_resolved = root.resolve()
     candidate = root_resolved / rel_path
 
@@ -139,6 +170,13 @@ def resolve_safe_path(root: Path, rel_path: str) -> Path:
 
     if is_secret_filename(resolved.name):
         raise PathSecurityError(f"Access to secret file '{resolved.name}' is denied.")
+
+    rel_resolved = resolved.relative_to(root_resolved).as_posix()
+    protected_resolved = _has_protected_segment(rel_resolved)
+    if protected_resolved is not None:
+        raise PathSecurityError(
+            f"Access to protected path segment '{protected_resolved}' is denied."
+        )
 
     return resolved
 

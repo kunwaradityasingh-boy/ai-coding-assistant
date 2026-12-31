@@ -4,6 +4,7 @@ from __future__ import annotations
 from flask import Blueprint, current_app, jsonify, request
 
 from src.models.router import ModelRouter
+from src.security.redaction import redact_secrets
 
 models_bp = Blueprint("models", __name__, url_prefix="/api/models")
 
@@ -64,6 +65,6 @@ def models_complete():
             }
         )
     except ValueError as err:
-        return jsonify({"success": False, "error": str(err)}), 400
+        return jsonify({"success": False, "error": redact_secrets(str(err))}), 400
     except RuntimeError as err:
-        return jsonify({"success": False, "error": str(err)}), 502
+        return jsonify({"success": False, "error": redact_secrets(str(err))}), 502

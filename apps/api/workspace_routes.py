@@ -7,6 +7,7 @@ from src.indexing.db import IndexDB
 from src.indexing.graph import build_dependency_graph
 from src.indexing.indexer import RepositoryIndexer
 from src.indexing.retriever import RepositoryRetriever
+from src.security.redaction import redact_secrets
 from src.workspace.manager import WorkspaceManager
 from src.workspace.path_guard import PathSecurityError
 
@@ -29,8 +30,10 @@ def register_workspace():
     try:
         ws = WorkspaceManager(_get_db()).register_workspace(root_path, name=name)
         return jsonify({"success": True, "workspace": ws}), 201
+    except PathSecurityError as err:
+        return jsonify({"success": False, "error": redact_secrets(str(err))}), 403
     except ValueError as err:
-        return jsonify({"success": False, "error": str(err)}), 400
+        return jsonify({"success": False, "error": redact_secrets(str(err))}), 400
 
 
 @workspace_bp.get("")
@@ -65,7 +68,7 @@ def get_workspace_file(workspace_id: int):
     except KeyError:
         return jsonify({"success": False, "error": "Workspace not found."}), 404
     except PathSecurityError as err:
-        return jsonify({"success": False, "error": str(err)}), 403
+        return jsonify({"success": False, "error": redact_secrets(str(err))}), 403
     except FileNotFoundError:
         return jsonify({"success": False, "error": "File not found."}), 404
 
@@ -78,7 +81,7 @@ def index_workspace(workspace_id: int):
     except KeyError:
         return jsonify({"success": False, "error": "Workspace not found."}), 404
     except FileNotFoundError as err:
-        return jsonify({"success": False, "error": str(err)}), 404
+        return jsonify({"success": False, "error": redact_secrets(str(err))}), 404
 
 
 @workspace_bp.get("/<int:workspace_id>/symbols")

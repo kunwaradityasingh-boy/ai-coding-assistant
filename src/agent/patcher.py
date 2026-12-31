@@ -1,11 +1,15 @@
-"""Pure-stdlib unified diff generation and path-guarded file patching."""
+"""Pure-stdlib unified diff generation and atomic path-guarded file patching."""
 from __future__ import annotations
 
 import difflib
 import hashlib
+import os
+import tempfile
 from pathlib import Path
 
 from src.workspace.path_guard import resolve_safe_path
+
+MAX_PATCH_CONTENT_BYTES = 256 * 1024  # 256 KB ceiling
 
 
 def sha256_text(text: str) -> str:
@@ -38,8 +42,32 @@ def read_target_snapshot(root: Path, rel_path: str) -> tuple[Path, bool, str, st
 
 
 def apply_content_safely(root: Path, rel_path: str, content: str) -> Path:
-    """Write `content` strictly inside `root` after path/secret validation."""
+    """Atomically write `content` strictly inside `root` after path/secret/size validation."""
+    encoded_size = len(content.encode("utf-8"))
+    if encoded_size > MAX_PATCH_CONTENT_BYTES:
+        raise ValueError(
+            f"Patch content exceeds maximum allowed size of {MAX_PATCH_CONTENT_BYTES // 1024} KB."
+        )
+
     target = resolve_safe_path(root, rel_path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(content, encoding="utf-8")
+
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=".patch_tmp_",
+        dir=str(target.parent),
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
+            fh.write(content)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_name, target)
+    except Exception:
+        try:
+            if os.path.exists(tmp_name):
+                os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
     return target

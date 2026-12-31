@@ -4,6 +4,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from src.runtime.isolation import check_execution_allowed
 from src.runtime.process_utils import (
     MAX_OUTPUT_CHARS,
     _truncate_output,
@@ -39,6 +40,17 @@ def run_python_code(code: str, timeout: int = 3):
     and allocate memory without a hard OS ceiling. Intended for local,
     trusted, or educational use only.
     """
+    allowed, reason = check_execution_allowed()
+    if not allowed:
+        return {
+            "success": False,
+            "return_code": None,
+            "stdout": "",
+            "stderr": reason or "Execution blocked by isolation policy.",
+            "timed_out": False,
+            "infrastructure_error": True,
+        }
+
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp_dir:
         file_path = Path(temp_dir) / "code.py"
         file_path.write_text(code, encoding="utf-8")

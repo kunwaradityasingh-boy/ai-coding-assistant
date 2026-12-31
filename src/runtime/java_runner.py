@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from src.runtime.isolation import check_execution_allowed
 from src.runtime.process_utils import (
     MAX_OUTPUT_CHARS,
     _truncate_output,
@@ -71,6 +72,19 @@ def run_java_code(
     sockets. Intended for local, trusted, or educational use only.
     """
     class_name = extract_class_name(code)
+    allowed, reason = check_execution_allowed()
+    if not allowed:
+        return {
+            "success": False,
+            "return_code": None,
+            "stdout": "",
+            "stderr": reason or "Execution blocked by isolation policy.",
+            "timed_out": False,
+            "infrastructure_error": True,
+            "class_name": class_name,
+            "is_compilation_error": False,
+        }
+
     javac_bin = shutil.which("javac")
     java_bin = shutil.which("java")
 

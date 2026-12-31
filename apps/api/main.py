@@ -19,8 +19,15 @@ from src.analysis.java_evidence_builder import build_java_evidence  # noqa: E402
 from src.fixer.java_fixer import JavaFixer  # noqa: E402
 from src.fixer.local_fixer import LocalFixer  # noqa: E402
 from src.review.review_service import ReviewService  # noqa: E402
+from src.runtime.isolation import get_isolation_policy  # noqa: E402
 from src.runtime.java_runner import run_java_code  # noqa: E402
 from src.runtime.python_runner import run_python_code  # noqa: E402
+from src.security.auth import (  # noqa: E402
+    is_auth_required,
+    is_workspace_authorized,
+    verify_bearer_token,
+)
+from src.security.redaction import redact_secrets  # noqa: E402
 from src.tutor.local_tutor import LocalTutor  # noqa: E402
 from src.verification.java_verifier import JavaVerifier  # noqa: E402
 from src.verification.verifier import Verifier  # noqa: E402
@@ -32,6 +39,8 @@ app.config["MAX_CONTENT_LENGTH"] = 1 * 1024 * 1024
 
 _rate_limit_store = defaultdict(list)
 _rate_limit_last_cleanup = 0.0
+_ollama_health_cache: dict[str, float | bool] = {"ts": 0.0, "available": False}
+_OLLAMA_HEALTH_TTL_SECONDS = 15.0
 
 
 def _is_local_java_available() -> bool:
@@ -42,23 +51,24 @@ def _is_local_python_available() -> bool:
     return bool(sys.executable and Path(sys.executable).exists())
 
 
-def _is_ollama_available() -> bool:
+def _is_ollama_available(use_cache: bool = True) -> bool:
+    now = time.time()
+    if use_cache and (now - float(_ollama_health_cache["ts"])) < _OLLAMA_HEALTH_TTL_SECONDS:
+        return bool(_ollama_health_cache["available"])
     try:
         from src.review.ollama_client import OllamaClient
-        return OllamaClient().is_available(timeout=1.0)
+        available = OllamaClient().is_available(timeout=1.0)
     except Exception:
-        return False
+        available = False
+    _ollama_health_cache["ts"] = now
+    _ollama_health_cache["available"] = available
+    return available
 
 
 def _sanitize_error_message(message: str) -> str:
     if not message:
         return "An unexpected error occurred."
-    sanitized = re.sub(
-        r"(AIzaSy[A-Za-z0-9_-]{20,}|AQ\.[A-Za-z0-9_-]{20,}|Bearer\s+[A-Za-z0-9._-]+)",
-        "[REDACTED]",
-        str(message),
-    )
-    return sanitized
+    return redact_secrets(str(message))
 
 
 def _prune_rate_limit_store(window_start: float, now: float) -> None:
@@ -75,8 +85,8 @@ def _prune_rate_limit_store(window_start: float, now: float) -> None:
         _rate_limit_store.pop(ip, None)
 
 
-def _check_rate_limit():
-    """Lightweight in-memory IP rate limiter.
+def _check_rate_limit(bucket: str = "global", limit_override: int | None = None):
+    """Lightweight in-memory IP rate limiter with per-bucket limits.
 
     Bypassed when app.config["TESTING"] is True or
     app.config["RATE_LIMIT_ENABLED"] is False.
@@ -88,18 +98,19 @@ def _check_rate_limit():
     ):
         return None
 
-    limit = app.config.get("RATE_LIMIT_PER_MINUTE", 60)
+    limit = limit_override if limit_override is not None else app.config.get("RATE_LIMIT_PER_MINUTE", 60)
     client_ip = request.remote_addr or "127.0.0.1"
+    key = f"{bucket}:{client_ip}"
     now = time.time()
     window_start = now - 60.0
 
     _prune_rate_limit_store(window_start, now)
 
-    timestamps = [t for t in _rate_limit_store[client_ip] if t > window_start]
+    timestamps = [t for t in _rate_limit_store[key] if t > window_start]
     if timestamps:
-        _rate_limit_store[client_ip] = timestamps
+        _rate_limit_store[key] = timestamps
     else:
-        _rate_limit_store.pop(client_ip, None)
+        _rate_limit_store.pop(key, None)
 
     if len(timestamps) >= limit:
         response = jsonify(
@@ -112,7 +123,58 @@ def _check_rate_limit():
         response.headers["Retry-After"] = "60"
         return response
 
-    _rate_limit_store[client_ip].append(now)
+    _rate_limit_store[key].append(now)
+    return None
+
+
+@app.before_request
+def _enforce_security_middleware():
+    """Enforce authentication, workspace authorization, and rate limiting globally."""
+    if request.method == "OPTIONS":
+        return None
+
+    path = request.path or "/"
+    if path in ("/", "/health"):
+        return None
+
+    # Authentication (fail closed if token configured, REQUIRE_AUTH=true, or non-loopback)
+    if is_auth_required(request.remote_addr):
+        auth_header = request.headers.get("Authorization")
+        if not verify_bearer_token(auth_header):
+            return jsonify(
+                {
+                    "success": False,
+                    "error": "Unauthorized. Provide a valid Bearer token.",
+                }
+            ), 401
+
+    # Workspace-scoped authorization check when workspace_id is present
+    ws_id: int | None = None
+    if request.view_args and isinstance(request.view_args.get("workspace_id"), int):
+        ws_id = request.view_args["workspace_id"]
+    elif request.args.get("workspace_id", "").isdigit():
+        ws_id = int(request.args["workspace_id"])
+    elif request.is_json:
+        body = request.get_json(silent=True) or {}
+        if isinstance(body, dict) and isinstance(body.get("workspace_id"), int):
+            ws_id = body["workspace_id"]
+    if ws_id is not None and not is_workspace_authorized(ws_id):
+        return jsonify(
+            {
+                "success": False,
+                "error": "Forbidden. Token is not authorized for this workspace.",
+            }
+        ), 403
+
+    # Route-specific rate limiting for expensive endpoints
+    if path.startswith("/api/models/complete") or path.startswith("/api/agent/tasks"):
+        return _check_rate_limit(
+            bucket="ai_heavy",
+            limit_override=app.config.get("AI_RATE_LIMIT_PER_MINUTE", 20),
+        )
+    if path.startswith("/api/"):
+        return _check_rate_limit(bucket="api")
+
     return None
 
 
@@ -243,19 +305,24 @@ def health_check():
     java_ok = _is_local_java_available()
     ollama_ok = _is_ollama_available()
     gemini_configured = bool(GEMINI_API_KEY)
+    policy = get_isolation_policy()
 
     return jsonify(
         {
             "status": "healthy",
             "execution_runtime": {
-                "engine": "local-subprocess",
+                "engine": policy.backend_name,
+                "sandboxed": policy.os_sandbox_enforced,
                 "python_available": python_ok,
                 "java_available": java_ok,
+                "max_memory_mb": policy.max_memory_mb,
+                "max_timeout_seconds": policy.max_timeout_seconds,
             },
-            # Backward-compatible status key for existing UI clients
+            # Deprecated compatibility alias; truthfully reports OS sandbox status
             "docker_sandbox": {
-                "available": python_ok or java_ok,
-                "engine": "local-subprocess",
+                "available": False,
+                "engine": policy.backend_name,
+                "sandboxed": False,
             },
             "ai_providers": {
                 "gemini": {

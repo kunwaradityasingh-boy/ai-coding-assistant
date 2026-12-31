@@ -7,6 +7,7 @@ from flask import Blueprint, current_app, jsonify, request
 
 from src.indexing.db import IndexDB
 from src.models.router import ModelRouter
+from src.security.redaction import redact_secrets
 from src.toolkit.actions import run_toolkit_action
 from src.toolkit.capabilities import detect_language_capabilities
 from src.toolkit.git_info import get_git_diff, get_git_status
@@ -56,32 +57,32 @@ def toolkit_ai_action(action: str):
         res = run_toolkit_action(action, code, language=language, mode=mode, router=router)
         return jsonify({"success": True, **res})
     except ValueError as err:
-        return jsonify({"success": False, "error": str(err)}), 400
+        return jsonify({"success": False, "error": redact_secrets(str(err))}), 400
     except RuntimeError as err:
-        return jsonify({"success": False, "error": str(err)}), 502
+        return jsonify({"success": False, "error": redact_secrets(str(err))}), 502
 
 
 @toolkit_bp.get("/git/status")
 def toolkit_git_status():
     ws_id = request.args.get("workspace_id", type=int)
-    root = Path.cwd()
-    if ws_id is not None:
-        db = current_app.config.get("INDEX_DB") or IndexDB()
-        ws = db.get_workspace(ws_id)
-        if ws is None:
-            return jsonify({"success": False, "error": "Workspace not found."}), 404
-        root = Path(ws["root_path"]).resolve()
+    if ws_id is None:
+        return jsonify({"success": False, "error": "Integer query param 'workspace_id' is required."}), 400
+    db = current_app.config.get("INDEX_DB") or IndexDB()
+    ws = db.get_workspace(ws_id)
+    if ws is None:
+        return jsonify({"success": False, "error": "Workspace not found."}), 404
+    root = Path(ws["root_path"]).resolve()
     return jsonify({"success": True, **get_git_status(root)})
 
 
 @toolkit_bp.get("/git/diff")
 def toolkit_git_diff():
     ws_id = request.args.get("workspace_id", type=int)
-    root = Path.cwd()
-    if ws_id is not None:
-        db = current_app.config.get("INDEX_DB") or IndexDB()
-        ws = db.get_workspace(ws_id)
-        if ws is None:
-            return jsonify({"success": False, "error": "Workspace not found."}), 404
-        root = Path(ws["root_path"]).resolve()
+    if ws_id is None:
+        return jsonify({"success": False, "error": "Integer query param 'workspace_id' is required."}), 400
+    db = current_app.config.get("INDEX_DB") or IndexDB()
+    ws = db.get_workspace(ws_id)
+    if ws is None:
+        return jsonify({"success": False, "error": "Workspace not found."}), 404
+    root = Path(ws["root_path"]).resolve()
     return jsonify({"success": True, **get_git_diff(root)})

@@ -16,6 +16,54 @@ from src.workspace.path_guard import (
     resolve_safe_path,
 )
 
+_PROTECTED_SYSTEM_ROOTS = (
+    Path("C:/Windows"),
+    Path("C:/Program Files"),
+    Path("C:/Program Files (x86)"),
+    Path("C:/ProgramData"),
+    Path("/etc"),
+    Path("/proc"),
+    Path("/sys"),
+    Path("/dev"),
+    Path("/usr"),
+    Path("/bin"),
+    Path("/sbin"),
+    Path("/root"),
+)
+
+
+def _get_allowed_workspace_roots() -> list[Path] | None:
+    raw = os.getenv("ALLOWED_WORKSPACE_ROOTS", "").strip()
+    if not raw:
+        return None
+    roots: list[Path] = []
+    for item in raw.split(os.pathsep):
+        item = item.strip()
+        if item:
+            roots.append(Path(item).expanduser().resolve())
+    return roots or None
+
+
+def _validate_workspace_root(root: Path) -> None:
+    # Reject filesystem root (e.g. C:\ or /)
+    if root == root.parent:
+        raise PathSecurityError("Registering a filesystem root as a workspace is not allowed.")
+
+    for sys_root in _PROTECTED_SYSTEM_ROOTS:
+        try:
+            sys_resolved = sys_root.resolve()
+        except OSError:
+            continue
+        if root == sys_resolved or root.is_relative_to(sys_resolved):
+            raise PathSecurityError(f"Protected system directory cannot be registered: {root}")
+
+    allowed_roots = _get_allowed_workspace_roots()
+    if allowed_roots is not None:
+        if not any(root == a or root.is_relative_to(a) for a in allowed_roots):
+            raise PathSecurityError(
+                "Workspace path is outside ALLOWED_WORKSPACE_ROOTS."
+            )
+
 
 class WorkspaceManager:
     """Manages local workspaces backed by SQLite metadata storage."""
@@ -29,6 +77,7 @@ class WorkspaceManager:
         root = Path(root_path).expanduser().resolve()
         if not root.exists() or not root.is_dir():
             raise ValueError(f"Workspace directory does not exist: {root_path}")
+        _validate_workspace_root(root)
         ws_name = (name or root.name or "workspace").strip()
         return self.db.upsert_workspace(name=ws_name, root_path=str(root))
 

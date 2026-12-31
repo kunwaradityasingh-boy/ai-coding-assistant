@@ -60,6 +60,7 @@ class AgentStore:
                     rel_path TEXT NOT NULL,
                     existed INTEGER NOT NULL,
                     original_sha256 TEXT,
+                    post_sha256 TEXT,
                     original_content TEXT,
                     status TEXT NOT NULL,
                     created_at TEXT NOT NULL,
@@ -68,6 +69,13 @@ class AgentStore:
                 );
                 """
             )
+            # Safe additive migration for existing databases missing post_sha256
+            cols = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(checkpoints)").fetchall()
+            }
+            if "post_sha256" not in cols:
+                conn.execute("ALTER TABLE checkpoints ADD COLUMN post_sha256 TEXT")
 
     def create_task(
         self,
@@ -183,6 +191,16 @@ class AgentStore:
                     (status, _utc_now(), patch_id),
                 )
 
+    def claim_patch_for_approval(self, patch_id: int) -> bool:
+        """Atomically transition patch from pending_approval -> applying (CAS)."""
+        with self.db.connect() as conn:
+            cur = conn.execute(
+                "UPDATE patch_proposals SET status = 'applying', updated_at = ? "
+                "WHERE id = ? AND status = 'pending_approval'",
+                (_utc_now(), patch_id),
+            )
+            return cur.rowcount == 1
+
     def create_checkpoint(
         self,
         *,
@@ -191,20 +209,22 @@ class AgentStore:
         rel_path: str,
         existed: bool,
         original_sha256: str | None,
+        post_sha256: str | None,
         original_content: str | None,
     ) -> dict[str, Any]:
         now = _utc_now()
         with self.db.connect() as conn:
             cur = conn.execute(
                 "INSERT INTO checkpoints "
-                "(workspace_id, patch_id, rel_path, existed, original_sha256, original_content, status, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, 'active', ?)",
+                "(workspace_id, patch_id, rel_path, existed, original_sha256, post_sha256, original_content, status, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?)",
                 (
                     workspace_id,
                     patch_id,
                     rel_path,
                     1 if existed else 0,
                     original_sha256,
+                    post_sha256,
                     original_content,
                     now,
                 ),
@@ -232,7 +252,7 @@ class AgentStore:
         safe_limit = max(1, min(int(limit), 200))
         with self.db.connect() as conn:
             rows = conn.execute(
-                "SELECT id, patch_id, rel_path, existed, original_sha256, status, created_at "
+                "SELECT id, patch_id, rel_path, existed, original_sha256, post_sha256, status, created_at "
                 "FROM checkpoints WHERE workspace_id = ? ORDER BY id DESC LIMIT ?",
                 (workspace_id, safe_limit),
             ).fetchall()

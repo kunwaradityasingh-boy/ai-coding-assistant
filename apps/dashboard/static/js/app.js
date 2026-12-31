@@ -292,7 +292,7 @@ async function runCode() {
   telemetryCode.textContent = "Exit: ...";
   consoleBadge.textContent = "Running";
 
-  consoleOutput.innerHTML = `<span class="terminal-muted">Executing in ${escapeHtml(language.toUpperCase())} sandbox container...</span>\n`;
+  consoleOutput.innerHTML = `<span class="terminal-muted">Executing in ${escapeHtml(language.toUpperCase())} local subprocess runtime (not OS-sandboxed)...</span>\n`;
 
   try {
     const response = await fetch(RUN_API_URL, {
